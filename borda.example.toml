@@ -2,6 +2,7 @@
 
 [server]
 http = ":80"
+# https = ":443"         # usado quando tls.mode não é "off"
 admin = "127.0.0.1:9180" # /metrics e /healthz; deixe em loopback
 
 [cache]
@@ -10,11 +11,15 @@ max_size = "20GB"        # unidades decimais: 1GB = 1.000.000.000 bytes
 max_object_size = "1GB"
 
 [tls]
-mode = "off"             # HTTPS ainda não funciona nesta versão
+mode = "off"             # off, files (certificado em arquivo) ou acme (Let's Encrypt, só um servidor)
+# acme_email = ""        # contato opcional no Let's Encrypt
 
 [[site]]
 hosts = ["exemplo.com", "www.exemplo.com"]
 origin = "http://127.0.0.1:3000"
+# cert_file = "/etc/borda/exemplo.pem"      # com mode = "files"
+# key_file = "/etc/borda/exemplo.key"
+# redirect_http = true                      # manda o HTTP para o HTTPS
 # origin_host = "exemplo.com"               # Host enviado à origem; o padrão é o do cliente
 # origin_ca_file = "/etc/borda/origem.pem"  # CA própria, para origem em https
 # forward_headers = ["X-Requested-With"]    # seguem para a origem e entram na chave do cache

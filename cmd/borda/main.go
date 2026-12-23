@@ -10,8 +10,9 @@ import (
 var version = "dev"
 
 const usage = `uso:
-  borda run -c borda.toml   sobe o serviço
-  borda version             mostra a versão`
+  borda run -c borda.toml     sobe o serviço
+  borda check -c borda.toml   valida a configuração
+  borda version               mostra a versão`
 
 func main() {
 	if err := dispatch(os.Args[1:]); err != nil {
@@ -28,6 +29,8 @@ func dispatch(args []string) error {
 	switch args[0] {
 	case "run":
 		return run(args[1:])
+	case "check":
+		return check(args[1:])
 	case "version":
 		fmt.Println("borda", version)
 
