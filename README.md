@@ -2,7 +2,7 @@
 
 Cache HTTP na frente do seu site, no seu servidor. Um binário Go, sem banco e sem serviço auxiliar: HTTPS, cache conforme a RFC 9111, purge, métricas Prometheus e vários nós dividindo o cache.
 
-[English version](README.en.md) · [Todas as opções](docs/configuracao.md) · [Limites conhecidos](#limites-conhecidos)
+[Página do projeto](https://edsuuu.github.io/edgeling/) · [English version](README.en.md) · [Todas as opções](docs/configuracao.md) · [Limites conhecidos](#limites-conhecidos)
 
 O edgeling só guarda o que a origem manda guardar (`s-maxage`, `max-age` ou `Expires`). O resto passa direto. Requisição com cabeçalho que ele não conhece (uma chave de API, `X-Requested-With`) chega à origem com ele e não é respondida com o cache de outra pessoa.
 

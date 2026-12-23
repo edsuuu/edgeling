@@ -10,6 +10,6 @@ go build -trimpath -o edgeling ./cmd/edgeling
 ./edgeling run -c edgeling.toml
 ```
 
-The full documentation is in Portuguese: [README](README.md), [configuration](docs/configuracao.md), [known limits](README.md#limites-conhecidos). See `edgeling.example.toml` for a commented configuration.
+[Project page](https://edsuuu.github.io/edgeling/), in Portuguese. The full documentation is also in Portuguese: [README](README.md), [configuration](docs/configuracao.md), [known limits](README.md#limites-conhecidos). See `edgeling.example.toml` for a commented configuration.
 
 Licensed under [Apache-2.0](LICENSE).

@@ -423,6 +423,8 @@ ok     o edgeling continua de pé depois de 'token': pid ativo=True
 
 Feita em 23/12/2026, das 06:28 às 06:55, por quem não escreveu o código, no commit `b001346`. Substitui a anterior, feita no `5c55dcd`, e confere as correções que entraram depois dela.
 
+É anterior à troca de nome do projeto: comandos e saídas abaixo foram passados para o nome atual, sem rodar tudo de novo. O que foi refeito está em "Depois da troca de nome", no fim.
+
 ### README seguido do zero
 
 Clone novo em pasta temporária, com os blocos do README rodados sem alteração, menos a linha do `git clone`.
