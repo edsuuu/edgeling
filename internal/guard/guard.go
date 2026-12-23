@@ -55,12 +55,19 @@ func NormalizeHost(host string) string {
 	return config.NormalizeHost(host)
 }
 
+// Admit apaga de r os cabeçalhos Borda-*: só valem entre nós. Quem atende o listener do cluster os lê antes.
 func (g *Guard) Admit(r *http.Request) Admission {
+	for name := range r.Header {
+		if strings.HasPrefix(name, "Borda-") {
+			r.Header.Del(name)
+		}
+	}
+
 	if r.Method == http.MethodConnect || r.Method == http.MethodTrace {
 		return Admission{Verdict: Reject, Status: http.StatusMethodNotAllowed, Reason: "method"}
 	}
 
-	if r.URL.IsAbs() {
+	if !validTarget(r.RequestURI) {
 		return Admission{Verdict: Reject, Status: http.StatusBadRequest, Reason: "target"}
 	}
 
@@ -92,6 +99,15 @@ func (g *Guard) Admit(r *http.Request) Admission {
 	return admission
 }
 
+// validTarget olha os bytes que chegaram: o parser do Go já teria trocado "\" por %5C.
+// Na query "\" passa, porque navegador a envia crua. HTTP/2 deixa espaço passar, e ele partiria a linha enviada à origem.
+func validTarget(target string) bool {
+	path, _, _ := strings.Cut(target, "?")
+	unsafe := strings.ContainsFunc(target, func(char rune) bool { return char <= ' ' || char == 0x7f })
+
+	return strings.HasPrefix(path, "/") && !strings.Contains(path, `\`) && !unsafe
+}
+
 func bypassReason(r *http.Request) string {
 	switch {
 	case r.Method != http.MethodGet && r.Method != http.MethodHead:
@@ -107,17 +123,27 @@ func bypassReason(r *http.Request) string {
 	return ""
 }
 
+// classOf aplica as listas do site por cima da tabela fixa.
+func classOf(site *config.Site, name string) config.HeaderClass {
+	name = http.CanonicalHeaderKey(name)
+
+	switch {
+	case slices.Contains(site.DropHeaders, name):
+		return config.HeaderDroppable
+	case slices.Contains(site.ForwardHeaders, name):
+		return config.HeaderKeyed
+	}
+
+	return config.ClassOfHeader(name)
+}
+
 func unknownHeaders(header http.Header, site *config.Site) []string {
 	var unknown []string
 
 	for name := range header {
-		listed := slices.Contains(site.DropHeaders, name) || slices.Contains(site.ForwardHeaders, name)
-
-		if listed || config.ListedInConnection(header, name) || config.ClassOfHeader(name) != config.HeaderUnknown {
-			continue
+		if classOf(site, name) == config.HeaderUnknown && !config.ListedInConnection(header, name) {
+			unknown = append(unknown, strings.ToLower(name))
 		}
-
-		unknown = append(unknown, strings.ToLower(name))
 	}
 
 	slices.Sort(unknown)

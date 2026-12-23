@@ -18,8 +18,15 @@ const (
 
 // ClassOfHeader implementa a tabela "Cabeçalhos da requisição" de docs/arquitetura.md.
 // Mora aqui, e não em guard, porque a validação de forward_headers e drop_headers precisa dela.
+//
+// CGI e WSGI leem X_Forwarded_Host como X-Forwarded-Host. Nome com "_" que imita um da tabela nunca segue:
+// seguiria sem estar na chave nem no Vary.
 func ClassOfHeader(name string) HeaderClass {
 	name = http.CanonicalHeaderKey(name)
+
+	if hyphenated := strings.ReplaceAll(name, "_", "-"); hyphenated != name && ClassOfHeader(hyphenated) != HeaderUnknown {
+		return HeaderNeverForwarded
+	}
 
 	switch name {
 	case "Accept", "Accept-Language", "Accept-Encoding", "User-Agent", "Referer", "Cookie", "Authorization":
