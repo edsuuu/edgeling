@@ -1,0 +1,20 @@
+name: Defeito
+description: Algo não faz o que devia
+labels: [bug]
+body:
+  - type: textarea
+    attributes:
+      label: O que aconteceu e o que você esperava
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Como reproduzir
+      description: Inclua o borda.toml sem tokens nem chaves e a saída de curl -i, com o Cache-Status.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Saída de borda version e sistema
+    validations:
+      required: true

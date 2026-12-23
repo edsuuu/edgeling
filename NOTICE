@@ -1,0 +1,17 @@
+borda
+Copyright 2026 autores da borda
+
+Licenciada sob a Apache License, Version 2.0 (ver LICENSE).
+
+Componentes de terceiros compilados no binário, cada um com a própria licença
+(os textos completos acompanham cada release em THIRD_PARTY_LICENSES.txt):
+
+- github.com/BurntSushi/toml (MIT)
+- golang.org/x/crypto, golang.org/x/net, golang.org/x/text (BSD-3-Clause)
+- biblioteca padrão do Go (BSD-3-Clause)
+
+Na página (site/):
+
+- Big Shoulders, fonte dos títulos, SIL Open Font License 1.1
+  (site/assets/OFL-big-shoulders.txt), obtida do pacote npm
+  @fontsource/big-shoulders-display 5.3.1.
