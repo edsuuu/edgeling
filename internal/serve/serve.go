@@ -114,6 +114,7 @@ func (r *running) open(name, address string, server *http.Server) (string, error
 		return "", fmt.Errorf("listener %s: %w", name, err)
 	}
 
+	server.Handler = closeAfterChunked(server.Handler)
 	r.servers = append(r.servers, server)
 	r.addresses[name] = listener.Addr().String()
 	slog.Info("ouvindo", "listener", name, "address", r.addresses[name])
@@ -129,6 +130,37 @@ func (r *running) open(name, address string, server *http.Server) (string, error
 	}()
 
 	return r.addresses[name], nil
+}
+
+// closeAfterChunked fecha a conexão depois de responder a um pedido chunked de HTTP/1. Com Content-Length junto isso é
+// obrigatório (RFC 9112, §6.1), porque o resto da conexão pode ser um pedido plantado. O net/http aceita os dois e apaga
+// o Content-Length sem avisar, então vale para todo chunked.
+func closeAfterChunked(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if len(r.TransferEncoding) > 0 {
+			w.Header().Set("Connection", "close")
+			w = closing{w}
+		}
+
+		next.ServeHTTP(w, r)
+	})
+}
+
+// closing repõe o Connection: close na resposta final, porque quem repassa um 1xx limpa os cabeçalhos em seguida.
+type closing struct {
+	http.ResponseWriter
+}
+
+func (c closing) WriteHeader(status int) {
+	if status >= http.StatusOK {
+		c.Header().Set("Connection", "close")
+	}
+
+	c.ResponseWriter.WriteHeader(status)
+}
+
+func (c closing) Unwrap() http.ResponseWriter {
+	return c.ResponseWriter
 }
 
 func (r *running) wait(ctx context.Context, hangup <-chan os.Signal, reload ReloadFunc) error {

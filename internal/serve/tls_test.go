@@ -9,6 +9,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
+	"fmt"
 	"io"
 	"log/slog"
 	"math/big"
@@ -440,6 +441,54 @@ func TestGracefulShutdown(t *testing.T) {
 
 	if err := <-done; err != nil {
 		t.Errorf("shutdown: %v", err)
+	}
+}
+
+// Depois de um pedido chunked a conexão fecha: com Content-Length junto, o que sobra nela pode ser um pedido plantado
+// (RFC 9112, §6.1), e o net/http não conta que os dois vieram.
+func TestChunkedRequestClosesConnection(t *testing.T) {
+	handlers := map[string]http.HandlerFunc{
+		"implicit status": hello,
+		"early hints": func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusEarlyHints)
+			clear(w.Header())
+			w.WriteHeader(http.StatusOK)
+			io.WriteString(w, "ola")
+		},
+	}
+
+	for name, handler := range handlers {
+		t.Run(name, func(t *testing.T) {
+			var calls atomic.Int64
+
+			server, _, _ := serveTest(t, tlsConfig("off"), http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				calls.Add(1)
+				handler(w, r)
+			}), nil)
+
+			for request, want := range map[string]int64{
+				"Content-Length: 5\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n": 1,
+				"Content-Length: 5\r\n\r\n12345":                                   2,
+			} {
+				calls.Store(0)
+				conn, err := net.Dial("tcp", server.addresses["http"])
+
+				if err != nil {
+					t.Fatal(err)
+				}
+
+				defer conn.Close()
+
+				conn.SetDeadline(time.Now().Add(10 * time.Second))
+				fmt.Fprintf(conn, "POST / HTTP/1.1\r\nHost: a.test\r\n%sGET /plantado HTTP/1.1\r\nHost: a.test\r\nConnection: close\r\n\r\n", request)
+
+				answer, err := io.ReadAll(conn)
+
+				if finals := strings.Count(string(answer), "HTTP/1.1 200"); err != nil || calls.Load() != want || int64(finals) != want {
+					t.Errorf("calls = %d, answers = %d, want %d, err = %v:\n%s", calls.Load(), finals, want, err, answer)
+				}
+			}
+		})
 	}
 }
 
