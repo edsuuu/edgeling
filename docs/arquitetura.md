@@ -22,7 +22,7 @@ cliente ──▶ serve (80/443, TLS, HTTP/2)
             store (disco)  ◀───────────────────  origin ──▶ origem
 
 admin (127.0.0.1:9180): /purge  /metrics  /healthz
-cluster (mTLS, :9181):  requisições encaminhadas, /cluster/purge, /cluster/purges, /cluster/invalidate
+cluster (mTLS, :9181):  requisições encaminhadas, /cluster/purge, /cluster/purges, /cluster/invalidate, /cluster/behind
 ```
 
 ## Módulos
@@ -168,11 +168,14 @@ Tudo em memória e limitado pelo número de buscas em curso. Com cluster, o nó 
 **Invalidação por método.** `POST /cluster/invalidate` com as chaves, para todos os nós vivos, com limite de 2 s por nó, antes de responder ao cliente. Vai a todos, e não só ao dono, porque um nó que atendeu como reserva pode ter cópia; isso também cobre `routing = "none"`. Envio que falha marca o nó como fora.
 
 - Quem não recebeu fica anotado como devedor em `<cache.dir>/cluster.json`, com `fsync`, antes de o cliente ter a resposta. Na consulta seguinte ele fica sabendo, faz purge total local e confirma; só a confirmação apaga a anotação. Vale depois de reinício dos dois lados.
+- A anotação não fica só com quem atendeu a escrita. Se alguém não recebeu, os que receberam ganham a lista (`POST /cluster/behind`) antes de o cliente ter a resposta e gravam a mesma dívida. A resposta de `/cluster/purges` também traz a lista, para um nó que estava fora na hora da escrita. Assim o ausente é avisado por qualquer nó de pé que saiba da perda.
 - Teto: basta uma escrita perdida para o nó voltar com o cache frio. Saída: anel de invalidações com posição, como o diário.
 
 **Subida.** Até sincronizar com cada nó, ou dá-lo por fora, o nó atende como falta: busca na origem e não lê o cache. Sincronizado quer dizer que não deve nada e que o outro já consegue enviar as próximas invalidações para cá. Com todos de pé leva de 1 a 2 s.
 
 Limite: um nó isolado que continua recebendo clientes serve o que tem até a rede voltar, e uma invalidação que falhou no envio leva até 1 s para ser corrigida.
+
+Limite: se todos os nós que sabem da escrita estiverem fora quando o ausente voltar, ninguém tem como avisá-lo. Ele serve o que tem até um deles voltar ou o prazo do objeto acabar. Com dois nós, basta quem atendeu a escrita cair antes de o outro voltar. Nesse caso, rode `borda purge --all` no nó que voltou.
 
 ## Decisões
 
@@ -236,7 +239,7 @@ Protótipo rodado no planejamento: com `Control` no `Dialer`, foram recusados `1
 | Disco cheio | Entrega sem armazenar, métrica `borda_store_errors_total` |
 | Gravação do `purge.log` falha | Purge responde `500`; a marca vale em memória até o reinício |
 | Queda de energia logo depois de um purge com `200` | O registro está no disco (`fsync`); o purge continua valendo |
-| Nó fora durante uma escrita (`POST` com 2xx) | Ao voltar, faz purge total local antes de ler o cache |
+| Nó fora durante uma escrita (`POST` com 2xx) | Ao voltar, faz purge total local antes de ler o cache, se um nó que saiba da escrita estiver de pé. Limite documentado |
 | `cluster.json` ilegível | O diário dos outros é lido desde o começo, e os outros esvaziam o cache |
 | Rede bloqueada num sentido só | O nó que ninguém alcança atende sem cache e não recebe requisições |
 | Objeto corrompido | Removido, vira falta |

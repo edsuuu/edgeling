@@ -308,14 +308,22 @@ Substitui a recusa de `[cluster]` da T1 e a resposta `{"applied":["local"]}` da 
 - `[cluster]` não muda no `SIGHUP`.
 - Diário com registro ilegível ganha época nova. As posições mudavam de lugar, e um nó que lesse a partir da antiga pularia um purge.
 
+### Correção da revisão (23/12/2026)
+
+- **A dívida ficava só com quem atendeu a escrita.** C fora, `POST` em A, A cai, C volta: B sabia da escrita, mas não de que C a perdeu, e C servia o antigo. Agora quem recebeu a invalidação também recebe a lista de quem não recebeu, antes de o cliente ter a resposta.
+- A revisão sugeriu que cada nó anotasse quem ele próprio não alcança. Não basta: B leva até 2 s para notar a queda de C, e uma escrita nesse intervalo se perderia. Quem sabe quem falhou é quem enviou.
+- A consulta periódica traz a mesma lista, para o nó que também estava fora na hora da escrita. Ele só a adota para quem também não alcança; se o outro está de pé, a adoção esvaziaria o cache dele duas vezes.
+- Custo: enquanto há nó fora, cada escrita faz uma segunda ida aos nós de pé. E o ausente que já esvaziou o cache por aviso de B esvazia outra vez quando A volta.
+
 ### Provas
 
 - `internal/cluster`: 25 rodadas seguidas com `-race`, sem falha. Treze defeitos plantados numa cópia (sem invalidar, sem confirmar, sem `mTLS`, lendo o cache antes da hora e outros); os testes acusaram doze de primeira, e o que escapou levou a corrigir `TestForwardKeepsRequest`.
-- `scripts/cluster-demo.sh` mata o dono com `kill -9` no meio de 200 requisições e confere também um purge feito com ele fora.
+- `scripts/cluster-demo.sh` mata o dono com `kill -9` no meio de 200 requisições e confere também um purge feito com ele fora e uma escrita que ele perdeu, com quem a atendeu morto antes de ele voltar. Com o código anterior à correção, a demo reprova nesse último passo.
 
 ### Limites
 
 - Nó isolado que continua recebendo clientes serve o que tem até a rede voltar. Um envio que falhou é corrigido na consulta seguinte, em até 1 s.
+- Se todos os que sabem de uma escrita estiverem fora quando o ausente voltar, ele serve o antigo até um deles voltar ou o prazo acabar. Com dois nós, basta quem atendeu a escrita cair. Rode `borda purge --all` no nó que voltou. A alternativa, esvaziar o cache de todo nó que sobe sem alcançar algum outro, esfriaria os caches em qualquer reinício geral.
 - Dono de pé que não alcança a origem responde `502`; o nó de entrada não tenta por conta própria.
 - Tirar a seção `[cluster]` de um nó, atender escritas nele e depois colocá-la de volta não avisa os outros do que mudou no intervalo. Faça um `purge --all` ao religar.
 - Rede aberta num sentido só deixa o nó que ninguém alcança sem cache; os outros registram "nó não responde".
