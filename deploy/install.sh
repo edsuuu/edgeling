@@ -4,7 +4,7 @@
 #
 #   EDGELING_VERSION   versão da release, como v1.0.0 (padrão: a mais recente)
 #   EDGELING_BASE_URL  de onde baixar, no lugar do GitHub
-#   DESTDIR         instala dentro desta pasta, sem criar usuário nem chamar o systemd (para empacotar e testar)
+#   DESTDIR            instala dentro desta pasta, sem criar usuário nem chamar o systemd (para empacotar e testar)
 set -eu
 
 fail() {

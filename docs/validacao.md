@@ -1,6 +1,6 @@
 # edgeling: validação
 
-Gerado por `./scripts/aceite.sh` em 2026-12-23 06:48, no commit b001346, go1.27.5 darwin/arm64, macOS 27.2.1.
+Gerado por `./scripts/aceite.sh` em 2026-12-23 10:31, no commit b98dc37, go1.27.5 darwin/arm64, macOS 27.2.1.
 
 Resultado: **17/17 passou**.
 
@@ -29,7 +29,7 @@ Resultado: **17/17 passou**.
 ### 1. Primeiro uso: passou
 
 - Comando: `./scripts/demo.sh`, e o README seguido à mão (ver Conferência manual)
-- Data: 2026-12-23 06:42
+- Data: 2026-12-23 10:26
 - Não testado: o `git clone` do GitHub, porque o repositório não foi publicado
 
 ```
@@ -41,7 +41,7 @@ Cache-Control: max-age=60
 Cache-Status: edgeling; fwd=miss; stored
 Content-Length: 15
 Content-Type: text/plain; charset=utf-8
-Date: Wed, 23 Dec 2026 09:42:51 GMT
+Date: Wed, 23 Dec 2026 13:26:06 GMT
 Server: BaseHTTP/0.6 Python/3.9.6
 
 olá da origem
@@ -49,12 +49,12 @@ olá da origem
 $ curl -i http://demo.test:4151/
 HTTP/1.1 200 OK
 Accept-Ranges: bytes
-Age: 1
+Age: 2
 Cache-Control: max-age=60
-Cache-Status: edgeling; hit; ttl=58
+Cache-Status: edgeling; hit; ttl=57
 Content-Length: 15
 Content-Type: text/plain; charset=utf-8
-Date: Wed, 23 Dec 2026 09:42:51 GMT
+Date: Wed, 23 Dec 2026 13:26:06 GMT
 Server: BaseHTTP/0.6 Python/3.9.6
 
 olá da origem
@@ -69,17 +69,17 @@ OK: 1 miss, 1 hit, origem=1
 ### 2. RFC 9111 por suíte externa: passou
 
 - Comando: `./scripts/cache-tests.sh` e `./scripts/cache-tests.sh --controle`
-- Data: 2026-12-23 06:45
+- Data: 2026-12-23 10:28
 
 ```
 baixando a suíte em 9cb2113...
 
-added 3 packages in 382ms
+added 3 packages in 2s
 rodando a suíte...
 pass 295
 optional_fail 25: freshness-expires-invalid-date, cc-resp-no-cache-revalidate, heuristic-200-cached, heuristic-203-cached, heuristic-204-cached, heuristic-404-cached, heuristic-405-cached, heuristic-410-cached, heuristic-414-cached, heuristic-501-cached, heuristic-599-cached, y2038-expires-rfc850-44-years, y2038-expires-rfc850-48-years, method-POST, status-200-must-understand, vary-cache-key, vary-normalise-lang-order, vary-normalise-lang-select, conditional-lm-fresh-no-lm, partial-store-partial-reuse-partial, partial-store-partial-reuse-partial-byterange, partial-store-partial-reuse-partial-absent, partial-store-partial-reuse-partial-suffix, partial-store-partial-complete, other-set-cookie
-yes 86
-no 42
+yes 87
+no 41
 setup_fail 4: y2038-age-generated-across-int32-max, headers-store-Set-Cookie, headers-store-Transfer-Encoding, 304-etag-update-response-Set-Cookie
 dependency_fail 22: headers-omit-headers-listed-in-Cache-Control-no-cache-single, headers-omit-headers-listed-in-Cache-Control-no-cache, stale-close-must-revalidate, stale-close-proxy-revalidate, stale-close-no-cache, stale-close-s-maxage=2, stale-warning-stored, stale-warning-become, y2038-heuristic-future-next-day, y2038-heuristic-future-round-year, y2038-heuristic-future-uint32-max-plus-1, y2038-heuristic-past-int32-min, y2038-heuristic-past-minus-1, y2038-heuristic-past-epoch, y2038-if-unmodified-since-int32-min, y2038-if-unmodified-since-int32-max-plus-1, y2038-if-unmodified-since-uint32-max-plus-1, pragma-response-no-cache-heuristic, conditional-etag-forward-unquoted, head-200-update, head-410-update, other-heuristic-content-disposition-attachment
 retry 1: 304-etag-update-response-ETag
@@ -90,7 +90,7 @@ grupo invalidação: 8 de 8 obrigatórios e ótimos (100%)
 cache-tests: OK
 baixando a suíte em 9cb2113...
 
-added 3 packages in 302ms
+added 3 packages in 584ms
 rodando a suíte...
 pass 22
 fail 6: freshness-s-maxage-shared, freshness-max-age-leading-zero, cc-resp-no-store-old-new, cc-resp-no-store-old-max-age, cdn-fresh-cc-nostore, interim-not-cached
@@ -110,118 +110,118 @@ cache-tests: REPROVADO
 ### 3. RFC 9111 por tabela: passou
 
 - Comando: `go test -cover ./internal/rfc9111/`
-- Data: 2026-12-23 06:45
+- Data: 2026-12-23 10:28
 
 ```
-ok  	github.com/edsuuu/edgeling/internal/rfc9111	0.304s	coverage: 99.6% of statements
+ok  	github.com/edsuuu/edgeling/internal/rfc9111	0.213s	coverage: 99.6% of statements
 ```
 
 ### 4. Coalescência: passou
 
 - Comando: `go test -race -run Coalesce ./internal/engine/` e `qa/ataques.py coalescencia`
-- Data: 2026-12-23 06:45
+- Data: 2026-12-23 10:28
 
 ```
     flight_test.go:72: 1000 clients, slowest first byte 50ms of 1.025s
---- PASS: TestCoalesceThousand (7.03s)
---- PASS: TestCoalesceUncacheableNotShared (0.04s)
---- PASS: TestCoalesceAlwaysRevalidated (0.01s)
---- PASS: TestCoalesceAuthorizationNotShared (0.01s)
---- PASS: TestCoalesceLeaderDisconnect (0.01s)
---- PASS: TestCoalesceVaryMismatch (0.01s)
---- PASS: TestCoalesceOriginFailureShared (0.01s)
-ok  	github.com/edsuuu/edgeling/internal/engine	8.530s
+--- PASS: TestCoalesceThousand (4.25s)
+--- PASS: TestCoalesceUncacheableNotShared (0.06s)
+--- PASS: TestCoalesceAlwaysRevalidated (0.03s)
+--- PASS: TestCoalesceAuthorizationNotShared (0.07s)
+--- PASS: TestCoalesceLeaderDisconnect (0.04s)
+--- PASS: TestCoalesceVaryMismatch (0.04s)
+--- PASS: TestCoalesceOriginFailureShared (0.02s)
+ok  	github.com/edsuuu/edgeling/internal/engine	5.791s
 ok     1000 pedidos simultâneos a um recurso frio: origem=1, corpos completos=1000
-ok     seguidores recebem antes de o líder terminar: último primeiro byte em 0.52s, primeira resposta completa em 3.03s
+ok     seguidores recebem antes de o líder terminar: último primeiro byte em 0.51s, primeira resposta completa em 3.02s
 ok     o edgeling continua de pé depois de 'coalescencia': pid ativo=True
 ```
 
 ### 5. Revalidação e stale: passou
 
 - Comando: `go test -race` nos testes de revalidação de `internal/engine`
-- Data: 2026-12-23 06:45
+- Data: 2026-12-23 10:28
 
 ```
 --- PASS: TestRevalidate304Freshens (0.02s)
---- PASS: TestRevalidationOutcomes (0.07s)
---- PASS: TestStaleWhileRevalidate (0.02s)
---- PASS: TestStaleIfError (0.05s)
+--- PASS: TestRevalidationOutcomes (0.09s)
+--- PASS: TestStaleWhileRevalidate (0.03s)
+--- PASS: TestStaleIfError (0.03s)
 --- PASS: TestMustRevalidateNeverStale (0.02s)
-ok  	github.com/edsuuu/edgeling/internal/engine	1.567s
+ok  	github.com/edsuuu/edgeling/internal/engine	1.318s
 ```
 
 ### 6. Purge: passou
 
 - Comando: `go test -race` nos testes de purge de `e2e`, `engine`, `admin` e `cmd/edgeling`
-- Data: 2026-12-23 06:45
+- Data: 2026-12-23 10:28
 - Não testado: queda de energia depois do `200`
 
 ```
---- PASS: TestPurgeURLBothSchemes (0.13s)
---- PASS: TestPurgeEncodedURL (0.04s)
---- PASS: TestPurgeByTagAndPrefix (0.16s)
---- PASS: TestPurgeAuth (0.03s)
---- PASS: TestPurgeUnknownHost404 (0.04s)
---- PASS: TestPurgeDuringFlight (0.10s)
-ok  	github.com/edsuuu/edgeling/internal/e2e	2.040s
---- PASS: TestPurgeFollowerOfOlderFlight (0.03s)
+--- PASS: TestPurgeURLBothSchemes (0.05s)
+--- PASS: TestPurgeEncodedURL (0.02s)
+--- PASS: TestPurgeByTagAndPrefix (0.05s)
+--- PASS: TestPurgeAuth (0.02s)
+--- PASS: TestPurgeUnknownHost404 (0.01s)
+--- PASS: TestPurgeDuringFlight (0.04s)
+ok  	github.com/edsuuu/edgeling/internal/e2e	1.570s
+--- PASS: TestPurgeFollowerOfOlderFlight (0.02s)
 --- PASS: TestPurgeDuringRevalidation (0.01s)
 --- PASS: TestPurgedObjectDoesNotCoverFailure (0.01s)
-ok  	github.com/edsuuu/edgeling/internal/engine	1.230s
---- PASS: TestJournalWriteFailure (0.01s)
---- PASS: TestPurgeRequests (0.25s)
-ok  	github.com/edsuuu/edgeling/internal/admin	1.609s
---- PASS: TestPurgeCommand (0.05s)
-ok  	github.com/edsuuu/edgeling/cmd/edgeling	1.569s
+ok  	github.com/edsuuu/edgeling/internal/engine	1.187s
+--- PASS: TestJournalWriteFailure (0.02s)
+--- PASS: TestPurgeRequests (0.15s)
+ok  	github.com/edsuuu/edgeling/internal/admin	1.513s
+--- PASS: TestPurgeCommand (0.04s)
+ok  	github.com/edsuuu/edgeling/cmd/edgeling	1.407s
 ```
 
 ### 7. Envenenamento de cache: passou
 
 - Comando: `go test -race` na suíte adversarial
-- Data: 2026-12-23 06:45
+- Data: 2026-12-23 10:28
 
 ```
---- PASS: TestAdversarialUnkeyedHeaderNotCached (0.17s)
+--- PASS: TestAdversarialUnkeyedHeaderNotCached (0.29s)
 --- PASS: TestAdversarialUnknownHeaderNotShared (0.05s)
 --- PASS: TestAdversarialHopByHopHeaderNotForwarded (0.01s)
---- PASS: TestAdversarialFatGetNotShared (0.01s)
+--- PASS: TestAdversarialFatGetNotShared (0.02s)
 --- PASS: TestAdversarialUnknownHostNotStored (0.01s)
---- PASS: TestAdversarialHostPortNotReflected (0.02s)
---- PASS: TestE2ENeverShared (0.09s)
+--- PASS: TestAdversarialHostPortNotReflected (0.01s)
+--- PASS: TestE2ENeverShared (0.14s)
 --- PASS: TestVaryFirstRequestForwardsHeader (0.04s)
 --- PASS: TestVaryCoversEveryUnknownHeader (0.01s)
 --- PASS: TestOriginHeaderKeyed (0.01s)
---- PASS: TestSessionNeverShared (0.04s)
-ok  	github.com/edsuuu/edgeling/internal/e2e	1.841s
---- PASS: TestCoalesceAuthorizationNotShared (0.02s)
-ok  	github.com/edsuuu/edgeling/internal/engine	1.359s
+--- PASS: TestSessionNeverShared (0.05s)
+ok  	github.com/edsuuu/edgeling/internal/e2e	2.014s
+--- PASS: TestCoalesceAuthorizationNotShared (0.04s)
+ok  	github.com/edsuuu/edgeling/internal/engine	1.333s
 --- PASS: TestTargetMatchesAdmit (0.00s)
-ok  	github.com/edsuuu/edgeling/internal/guard	1.347s
+ok  	github.com/edsuuu/edgeling/internal/guard	1.283s
 --- PASS: TestKeyEqualsOriginTarget (0.01s)
 --- PASS: TestOriginIsNeverChosenByTheTarget (0.00s)
-ok  	github.com/edsuuu/edgeling/internal/origin	1.275s
+ok  	github.com/edsuuu/edgeling/internal/origin	1.492s
 --- PASS: TestDecideAuthorization (0.00s)
 --- PASS: TestStorable (0.00s)
-ok  	github.com/edsuuu/edgeling/internal/rfc9111	1.350s
+ok  	github.com/edsuuu/edgeling/internal/rfc9111	1.233s
 ```
 
 ### 8. SSRF: passou
 
 - Comando: `go test -race` nos testes de origem, alvo e redirect, e `qa/ataques.py ssrf`
-- Data: 2026-12-23 06:45
+- Data: 2026-12-23 10:28
 
 ```
 --- PASS: TestBlocked (0.00s)
 --- PASS: TestDialControlRefusesUnreadableAddress (0.00s)
 --- PASS: TestDialGuardAfterDNS (0.00s)
-ok  	github.com/edsuuu/edgeling/internal/origin	1.364s
+ok  	github.com/edsuuu/edgeling/internal/origin	1.387s
 --- PASS: TestAdversarialOriginRedirectNotFollowed (0.01s)
 --- PASS: TestAdversarialPrivateOrigin502 (0.01s)
 --- PASS: TestE2EBlockedOrigin502 (0.01s)
---- PASS: TestPurgeUnknownHost404 (0.02s)
-ok  	github.com/edsuuu/edgeling/internal/e2e	1.338s
+--- PASS: TestPurgeUnknownHost404 (0.01s)
+ok  	github.com/edsuuu/edgeling/internal/e2e	1.346s
 --- PASS: TestGuardTargets (0.00s)
-ok  	github.com/edsuuu/edgeling/internal/guard	1.330s
+ok  	github.com/edsuuu/edgeling/internal/guard	1.334s
 ok     origem por nome que resolve para loopback: status=502, Cache-Status='edgeling; fwd=miss', origem=0, bloqueadas=1
 ok     CONNECT: ['HTTP/1.1 405 Method Not Allowed']
 ok     alvo em forma absoluta: ['HTTP/1.1 400 Bad Request']
@@ -231,45 +231,45 @@ ok     o edgeling continua de pé depois de 'ssrf': pid ativo=True
 ### 9. Range e condicional do cliente: passou
 
 - Comando: `go test -race` em `internal/e2e`
-- Data: 2026-12-23 06:45
+- Data: 2026-12-23 10:28
 
 ```
---- PASS: TestCachedNon200KeepsStatus (0.04s)
---- PASS: TestRangeAndConditionalFromCache (0.01s)
-ok  	github.com/edsuuu/edgeling/internal/e2e	1.429s
+--- PASS: TestCachedNon200KeepsStatus (0.13s)
+--- PASS: TestRangeAndConditionalFromCache (0.03s)
+ok  	github.com/edsuuu/edgeling/internal/e2e	1.512s
 ```
 
 ### 10. TLS: passou
 
 - Comando: `go test -race` em `internal/serve`, com Pebble no próprio processo
-- Data: 2026-12-23 06:45
+- Data: 2026-12-23 10:29
 - Não testado: Let's Encrypt real e renovação, que pedem domínio e IP público
 
 ```
---- PASS: TestACMEIssuesWithPebble (1.07s)
---- PASS: TestTLSBySNI (0.03s)
+--- PASS: TestACMEIssuesWithPebble (1.11s)
+--- PASS: TestTLSBySNI (0.04s)
 --- PASS: TestHTTP2Negotiated (0.01s)
---- PASS: TestReloadSwapsCertificate (0.02s)
---- PASS: TestReloadInvalidKeepsOld (0.02s)
-ok  	github.com/edsuuu/edgeling/internal/serve	2.564s
+--- PASS: TestReloadSwapsCertificate (0.04s)
+--- PASS: TestReloadInvalidKeepsOld (0.03s)
+ok  	github.com/edsuuu/edgeling/internal/serve	2.760s
 ```
 
 ### 11. Métricas: passou
 
 - Comando: `go test -race` em `internal/metrics` e `internal/e2e`
-- Data: 2026-12-23 06:45
+- Data: 2026-12-23 10:29
 
 ```
 --- PASS: TestMetricsExposition (0.00s)
-ok  	github.com/edsuuu/edgeling/internal/metrics	1.368s
---- PASS: TestMetricsMatchTraffic (0.01s)
-ok  	github.com/edsuuu/edgeling/internal/e2e	1.396s
+ok  	github.com/edsuuu/edgeling/internal/metrics	1.226s
+--- PASS: TestMetricsMatchTraffic (0.05s)
+ok  	github.com/edsuuu/edgeling/internal/e2e	1.199s
 ```
 
 ### 12. Vários nós: passou
 
 - Comando: `./scripts/cluster-demo.sh` e `go test -race` em `internal/cluster`
-- Data: 2026-12-23 06:46
+- Data: 2026-12-23 10:29
 - Não testado: nós em máquinas ou redes diferentes e partição de rede
 
 ```
@@ -290,45 +290,45 @@ POST invalidou em 3/3
 kill -9 no nó 2, POST no nó 1, kill -9 no nó 1, e o nó 2 volta só com o nó 3 de pé
 POST perdido pelo nó 2 chegou a ele pelo nó 3
 OK
---- PASS: TestForwardOneFetch (0.16s)
---- PASS: TestForwardFallback (0.13s)
---- PASS: TestForwardKeepsScheme (0.13s)
---- PASS: TestPurgeBroadcast (0.17s)
---- PASS: TestRejoinCatchesUp (0.21s)
---- PASS: TestUnsafeMethodInvalidatesOwner (0.26s)
-ok  	github.com/edsuuu/edgeling/internal/cluster	2.435s
+--- PASS: TestForwardOneFetch (0.34s)
+--- PASS: TestForwardFallback (0.31s)
+--- PASS: TestForwardKeepsScheme (0.31s)
+--- PASS: TestPurgeBroadcast (0.48s)
+--- PASS: TestRejoinCatchesUp (0.58s)
+--- PASS: TestUnsafeMethodInvalidatesOwner (0.77s)
+ok  	github.com/edsuuu/edgeling/internal/cluster	4.216s
 ```
 
 ### 13. Limite de disco: passou
 
 - Comando: `go test -race` em `internal/store` e `qa/ataques.py disco`
-- Data: 2026-12-23 06:46
+- Data: 2026-12-23 10:29
 
 ```
---- PASS: TestLRUEvictsOldest (1.21s)
---- PASS: TestImpossibleObjectEvictsNothing (0.00s)
---- PASS: TestConcurrentWritesRespectMaxSize (2.21s)
---- PASS: TestReopenWithSmallerLimit (0.01s)
-ok  	github.com/edsuuu/edgeling/internal/store	5.024s
-ok     200 MB em cache de 50 MB com 50 buscas simultâneas: respostas inteiras=200, maior tamanho visto em cache/=48.0 MB
-ok     os mais recentes continuam em cache: 10 dos 10 últimos guardados em hit, 200 guardados
+--- PASS: TestLRUEvictsOldest (4.18s)
+--- PASS: TestImpossibleObjectEvictsNothing (0.06s)
+--- PASS: TestConcurrentWritesRespectMaxSize (3.19s)
+--- PASS: TestReopenWithSmallerLimit (0.03s)
+ok  	github.com/edsuuu/edgeling/internal/store	9.033s
+ok     200 MB em cache de 50 MB com 50 buscas simultâneas: respostas inteiras=200, maior tamanho visto em cache/=48.8 MB
+ok     os mais recentes continuam em cache: 10 dos 10 últimos guardados em hit, 198 guardados
 ok     o edgeling continua de pé depois de 'disco': pid ativo=True
 ```
 
 ### 14. Quedas: passou
 
 - Comando: `go test -race` de queda e recarga, e `qa/ataques.py origem-fora`
-- Data: 2026-12-23 06:46
+- Data: 2026-12-23 10:29
 - Não testado: queda de energia
 
 ```
---- PASS: TestKillDuringWrite (0.05s)
---- PASS: TestReloadSwapsSitesAndOrigins (0.01s)
-ok  	github.com/edsuuu/edgeling/cmd/edgeling	1.458s
---- PASS: TestRecoverAfterCrash (0.01s)
-ok  	github.com/edsuuu/edgeling/internal/store	1.382s
---- PASS: TestReloadInvalidKeepsOld (0.06s)
-ok  	github.com/edsuuu/edgeling/internal/serve	1.430s
+--- PASS: TestKillDuringWrite (0.12s)
+--- PASS: TestReloadSwapsSitesAndOrigins (0.07s)
+ok  	github.com/edsuuu/edgeling/cmd/edgeling	1.343s
+--- PASS: TestRecoverAfterCrash (0.13s)
+ok  	github.com/edsuuu/edgeling/internal/store	1.477s
+--- PASS: TestReloadInvalidKeepsOld (0.04s)
+ok  	github.com/edsuuu/edgeling/internal/serve	1.380s
 ok     origem fora, sem cópia: status=502, Cache-Status='edgeling; fwd=miss'
 ok     origem fora, com cópia fresca: status=200, Cache-Status='edgeling; hit; ttl=598'
 ok     o edgeling continua de pé depois de 'origem-fora': pid ativo=True
@@ -337,57 +337,57 @@ ok     o edgeling continua de pé depois de 'origem-fora': pid ativo=True
 ### 15. Desempenho mínimo: passou
 
 - Comando: `./scripts/bench.sh`, com a máquina dividida com outros times
-- Data: 2026-12-23 06:46
+- Data: 2026-12-23 10:29
 - Não testado: com a máquina livre
 
 ```
-carga média antes: 9.40 em 8 núcleos
+carga média antes: 11.93 em 8 núcleos
 compilando...
-objeto=10240 bytes conexões=50 tempo=10.002s
-acertos=153988 falhas=0 buscas na origem=1
-req/s=15396 p50=1.845959ms p99=22.178542ms máximo=146.579541ms
+objeto=10240 bytes conexões=50 tempo=10.003s
+acertos=139515 falhas=0 buscas na origem=1
+req/s=13947 p50=2.384125ms p99=19.477333ms máximo=110.44575ms
 bench: OK
 ```
 
 ### 16. Repositório: passou
 
 - Comando: `./scripts/check-repo.sh`, mais vídeo e prints na página
-- Data: 2026-12-23 06:46
+- Data: 2026-12-23 10:30
 - Não testado: os workflows no GitHub (CI, release e Pages) e a unidade systemd em Linux
 
 ```
-ok  	github.com/edsuuu/edgeling/cmd/edgeling	1.429s
-ok  	github.com/edsuuu/edgeling/internal/admin	1.563s
-ok  	github.com/edsuuu/edgeling/internal/cluster	8.247s
-ok  	github.com/edsuuu/edgeling/internal/config	1.278s
-ok  	github.com/edsuuu/edgeling/internal/e2e	4.721s
+ok  	github.com/edsuuu/edgeling/cmd/edgeling	1.660s
+ok  	github.com/edsuuu/edgeling/internal/admin	1.515s
+ok  	github.com/edsuuu/edgeling/internal/cluster	6.272s
+ok  	github.com/edsuuu/edgeling/internal/config	1.349s
+ok  	github.com/edsuuu/edgeling/internal/e2e	2.939s
 ?   	github.com/edsuuu/edgeling/internal/e2e/load	[no test files]
 ?   	github.com/edsuuu/edgeling/internal/e2e/nocache	[no test files]
-ok  	github.com/edsuuu/edgeling/internal/engine	7.032s
-ok  	github.com/edsuuu/edgeling/internal/guard	1.228s
-ok  	github.com/edsuuu/edgeling/internal/metrics	1.369s
-ok  	github.com/edsuuu/edgeling/internal/origin	1.419s
-ok  	github.com/edsuuu/edgeling/internal/purge	7.410s
-ok  	github.com/edsuuu/edgeling/internal/rfc9111	1.366s
-ok  	github.com/edsuuu/edgeling/internal/serve	2.694s
-ok  	github.com/edsuuu/edgeling/internal/store	5.754s
+ok  	github.com/edsuuu/edgeling/internal/engine	6.785s
+ok  	github.com/edsuuu/edgeling/internal/guard	1.303s
+ok  	github.com/edsuuu/edgeling/internal/metrics	1.523s
+ok  	github.com/edsuuu/edgeling/internal/origin	1.381s
+ok  	github.com/edsuuu/edgeling/internal/purge	7.370s
+ok  	github.com/edsuuu/edgeling/internal/rfc9111	1.446s
+ok  	github.com/edsuuu/edgeling/internal/serve	2.571s
+ok  	github.com/edsuuu/edgeling/internal/store	5.378s
 build linux/amd64
 build linux/arm64
 build darwin/arm64
 repo OK
-site/assets/demo.mp4: 44.800000 s, usado na página com os quatro prints
+site/assets/demo.mp4: 44.600000 s, usado na página com os quatro prints
 ```
 
 ### 17. O resto passa direto: passou
 
 - Comando: `go test -race` em `internal/e2e`
-- Data: 2026-12-23 06:46
+- Data: 2026-12-23 10:30
 
 ```
---- PASS: TestApiKeyPassesThrough (0.01s)
---- PASS: TestGzipOnlyOrigin (0.03s)
+--- PASS: TestApiKeyPassesThrough (0.03s)
+--- PASS: TestGzipOnlyOrigin (0.09s)
 --- PASS: TestLastModifiedOnlyNotCached (0.01s)
-ok  	github.com/edsuuu/edgeling/internal/e2e	1.453s
+ok  	github.com/edsuuu/edgeling/internal/e2e	1.332s
 ```
 
 ## Ataques manuais: ok
@@ -411,11 +411,11 @@ ok     nada chegou à origem: origem=0
 ok     a origem recebe um enquadramento só: pedidos à origem com os dois cabeçalhos=0
 ok     Content-Length junto de chunked: fecha a conexão depois de responder (RFC 9112 §6.1): respostas na mesma conexão=1, segundo pedido levado à origem=0
 ok     o edgeling continua de pé depois de 'transfer-encoding': pid ativo=True
-ok     10.000 variantes de Accept-Language: respostas com o próprio idioma=10000, objetos guardados=64, memória 13 -> 19 MB
+ok     10.000 variantes de Accept-Language: respostas com o próprio idioma=10000, objetos guardados=64, memória 13 -> 20 MB
 ok     o edgeling continua de pé depois de 'idiomas': pid ativo=True
-ok     10.000 cabeçalhos inventados: passagens diretas=10000, objetos=1, linhas em /metrics=54, memória 13 -> 19 MB, pedido limpo='edgeling; hit; ttl=596'
+ok     10.000 cabeçalhos inventados: passagens diretas=10000, objetos=1, linhas em /metrics=54, memória 14 -> 19 MB, pedido limpo='edgeling; hit; ttl=595'
 ok     o edgeling continua de pé depois de 'inventados': pid ativo=True
-ok     purge com token errado em laço: status={401: 2000}, objeto depois='edgeling; hit; ttl=598', healthz=200, purges contados=0
+ok     purge com token errado em laço: status={401: 2000}, objeto depois='edgeling; hit; ttl=599', healthz=200, purges contados=0
 ok     o edgeling continua de pé depois de 'token': pid ativo=True
 ```
 
@@ -517,3 +517,15 @@ Nenhum reprova um dos 17 critérios.
 | 06:46 | 15.396 | 22 ms | 9,4 | passou |
 
 A primeira passou do limite de 50 ms com a máquina dividida com outros times. Com a máquina livre, não foi medido.
+
+### Depois da troca de nome
+
+Feita em 23/12/2026 por quem fez a troca, e não por outra pessoa.
+
+- `./scripts/aceite.sh` inteiro, com o resultado no topo deste arquivo. Ele roda os cinco comandos do job `test` do CI.
+- `install.sh` com `DESTDIR` e um binário `linux/arm64` compilado na hora: baixou por `file://`, conferiu o SHA-256 e gravou o binário e a unidade nos caminhos novos. Não foi rodado em Linux nem como root.
+- Prints e vídeo regravados com `qa/cenas.sh` e `qa/capturar.mjs`. Os quatro prints e um quadro a cada 2 s do vídeo (44,6 s) foram olhados, e nenhum mostra o nome anterior. O vídeo tocou até o fim no Chrome, a 16 vezes a velocidade.
+- Página aberta no Chrome sem janela em 375, 768 e 1440 px, nos dois temas: sem rolagem horizontal e sem erro no console. As imagens estão em `docs/evidencias/design/`.
+- Contraste calculado no navegador para todo texto da página e do design system: o menor é 8,1 no escuro. No claro é 3,95, no número grande do acerto, em que o mínimo AA é 3. Nenhum texto ficou abaixo do mínimo.
+- O `Tab` percorre menu, botões e links com contorno de 2 px. Com movimento reduzido não há animação, e sem JavaScript a primeira dobra aparece inteira.
+- Não testado: Safari, Firefox, leitor de tela, a página no GitHub Pages e os workflows no GitHub.
