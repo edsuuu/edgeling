@@ -279,6 +279,7 @@ Substitui as pendências da T1 sobre LRU e `admin_token_file`, a da T3 sobre pur
 
 | Carga média (8 núcleos) | req/s | p99 | Resultado |
 |---|---|---|---|
+| ~25 (prova da tarefa) | 10.901 | 28 ms | passou |
 | ~23 | 11.773 | 17 ms | passou |
 | ~31 | 7.959 | 91 ms | reprovou no p99 |
 | ~30 | 5.391 | 94 ms | reprovou no p99 |
