@@ -85,3 +85,9 @@ func TestConfigRejects(t *testing.T) {
 		})
 	}
 }
+
+func TestExampleConfigLoads(t *testing.T) {
+	if _, err := Load("../../borda.example.toml"); err != nil {
+		t.Fatal(err)
+	}
+}

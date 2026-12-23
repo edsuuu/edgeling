@@ -1,0 +1,21 @@
+# Exemplo de borda.toml. Copie, ajuste o domínio e a origem e rode: borda run -c borda.toml
+
+[server]
+http = ":80"
+admin = "127.0.0.1:9180" # /metrics e /healthz; deixe em loopback
+
+[cache]
+dir = "/var/cache/borda"
+max_size = "20GB"        # unidades decimais: 1GB = 1.000.000.000 bytes
+max_object_size = "1GB"
+
+[tls]
+mode = "off"             # HTTPS ainda não funciona nesta versão
+
+[[site]]
+hosts = ["exemplo.com", "www.exemplo.com"]
+origin = "http://127.0.0.1:3000"
+# origin_host = "exemplo.com"               # Host enviado à origem; o padrão é o do cliente
+# origin_ca_file = "/etc/borda/origem.pem"  # CA própria, para origem em https
+# forward_headers = ["X-Requested-With"]    # seguem para a origem e entram na chave do cache
+# drop_headers = ["X-Amzn-Trace-Id"]        # removidos antes de chegar à origem
