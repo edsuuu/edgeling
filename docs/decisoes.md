@@ -338,7 +338,7 @@ Substitui a recusa de `[cluster]` da T1 e a resposta `{"applied":["local"]}` da 
 
 - A direção "sala de máquinas, linha âmbar, sans do sistema" da arquitetura foi trocada pelo pedido do dono: preto neutro, verde-limão, fonte de título própria e o caminho do pedido na primeira dobra. A seção "Página" da arquitetura foi reescrita.
 - Fonte: Big Shoulders 800 (SIL OFL), um WOFF2 de 14 KB tirado do pacote npm `@fontsource/big-shoulders-display` 5.3.1, com a licença ao lado.
-- Os números da primeira dobra são medidos por `docs/evidencias/design/medir.sh` (saída em `medicao.txt`), com origem que espera 120 ms. Os traços não estão em escala exata de tempo: o acerto de 0,9 ms teria menos de um pixel. A proporção vale para a duração do movimento, com o acerto alongado para ser visível.
+- Os números da primeira dobra são medidos por `docs/evidencias/design/medir.sh` (saída em `medicao.txt`), com origem que espera 120 ms. O desenho dessa primeira versão foi substituído (ver "Troca de nome").
 - A página ainda não referencia vídeo nem prints: eles são da T9 e um `src` para arquivo inexistente quebraria a página. O lugar está marcado com um comentário em `site/index.html`, depois da seção do cluster.
 - Não há release publicada, então a página e o README ensinam a compilar; o `install.sh` é citado para quando houver.
 - O exemplo do README usa as portas 4150 a 4152 em `127.0.0.1`, para ter sido executado como está escrito.
@@ -374,3 +374,13 @@ Correções da revisão da T8:
 - `qa/ataques.py parado` repete de fora o caso do cliente parado e entrou nos ataques do `aceite.sh`.
 - `check-repo.sh` passou a rodar com `-tags acme`, então o CI emite um certificado contra o Pebble a cada mudança.
 - `require_free_port` espera até 30 s antes de desistir. Uma prova vizinha que ainda terminava reprovou o critério 12.
+
+## Troca de nome (23/12/2026)
+
+- Pedido do dono: o projeto passou a se chamar edgeling, sempre em minúsculas, inclusive em título e no começo de frase. Mudaram módulo Go, binário, usuário e unidade do systemd, caminhos em `/etc` e `/var`, variáveis de ambiente, `Cache-Status`, `Via`, métricas `edgeling_*` e cabeçalhos `Edgeling-*`.
+- Não há compatibilidade com o nome anterior. Nenhuma release foi publicada, então não existe instalação para migrar.
+- O substantivo comum que coincidia com o nome antigo virou "nó" no texto.
+- O desenho da primeira dobra vinha do nome antigo e foi refeito. Agora o comprimento de cada volta está na escala do tempo medido, inclusive o acerto, que ocupa uns 7 px em 1440 e 2 px em 375. O espaço que sobra ao lado dele leva o número.
+- Os quatro tempos foram medidos de novo: 129,7, 0,8, 128,9 e 127,7 ms. A máquina estava dividida com outros times, com carga média entre 16 e 25.
+- Continuam: preto neutro, verde-limão, Big Shoulders nos títulos e as seções abaixo da dobra.
+- No vídeo e nos prints, o verde dos títulos em negrito passou a ser o da página. O xterm usa `brightGreen` no negrito, e essa cor estava no padrão dele. O comando do `/metrics` perdeu o `http://`, para caber em uma linha.

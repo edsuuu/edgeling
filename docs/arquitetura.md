@@ -297,7 +297,9 @@ Log de acesso em JSON por `log/slog` na saída padrão. Na passagem direta, o ca
 
 Único lugar com tela. HTML e CSS sem build, sem recurso externo. Os tokens estão no topo de `site/estilo.css` e a demo dos componentes em `docs/design/design-system.html`.
 
-A primeira dobra desenha o caminho do pedido: três trilhos (cliente, nó, origem) e o tempo correndo para baixo, com quatro pedidos medidos por `docs/evidencias/design/medir.sh` (falta, acerto, falta depois do purge e passagem direta). O movimento revela cada traço de cima para baixo, na proporção do tempo medido; com `prefers-reduced-motion` ou sem JavaScript tudo continua legível.
+A primeira dobra desenha o caminho do pedido: cada um dos quatro pedidos medidos por `docs/evidencias/design/medir.sh` (falta, acerto, falta depois do purge e passagem direta) é uma volta que sai do cliente, à esquerda, e retorna. O comprimento está na escala do tempo: a origem fica do outro lado da página e o nó, a poucos pixels do cliente. O movimento desenha a ida e depois o retorno, na ordem dos pedidos e na proporção do tempo medido; com `prefers-reduced-motion` ou sem JavaScript tudo continua legível.
+
+A assinatura e o símbolo (`site/assets/simbolo.svg`) usam o mesmo traço das voltas. No "e", a barra verde é o acerto e o arco é o caminho pela origem. No percurso, verde é acerto ou nó, e cinza é quem foi à origem.
 
 Preto neutro e verde-limão, com tema claro por `prefers-color-scheme`. Títulos em Big Shoulders (SIL OFL, WOFF2 em `site/assets/`), texto em fonte do sistema, dado em monoespaçada.
 

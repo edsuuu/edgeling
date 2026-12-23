@@ -4,26 +4,79 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>edgeling: design system</title>
+    <link rel="icon" type="image/svg+xml" href="../../site/assets/simbolo.svg">
     <link rel="stylesheet" href="../../site/estilo.css">
-    <style>.cor { display: inline-block; width: 120px; padding-top: 64px; border: 1px solid var(--linha); font: 12px var(--dado); }</style>
+    <style>
+        .lista { display: flex; flex-wrap: wrap; align-items: end; gap: var(--s4); list-style: none; margin: var(--s4) 0; padding: 0; }
+        .cores span { display: block; width: 104px; height: 64px; margin-bottom: var(--s2); border: 1px solid var(--linha); border-radius: var(--raio); }
+        .assinatura svg { width: min(100%, 560px); height: auto; margin-top: var(--s4); }
+    </style>
 </head>
 <body>
-<main class="largura">
-    <p><button class="botao" type="button" onclick="const r = document.documentElement; r.dataset.theme = r.dataset.theme === 'light' ? 'dark' : 'light'">Trocar tema</button></p>
-    <h1>edgeling</h1>
-    <h2>Título de seção</h2>
-    <p>Texto corrido em fonte do sistema, com <a href="#">link</a> e <code>Cache-Status: edgeling; hit</code>.</p>
-    <p>
-        <span class="cor" style="background: var(--fundo)">--fundo</span>
-        <span class="cor" style="background: var(--superficie)">--superficie</span>
-        <span class="cor" style="background: var(--linha)">--linha</span>
-        <span class="cor" style="background: var(--edgeling)">--edgeling</span>
-        <span class="cor" style="background: var(--longe)">--longe</span>
-    </p>
-    <p><button class="botao botao-cheio" type="button">Principal</button> <button class="botao" type="button">Secundário</button> <button class="botao" type="button" disabled>Desativado</button></p>
-    <pre>$ edgeling purge -c edgeling.toml --tag artigo
+<main>
+    <section aria-labelledby="t-marca"><div class="largura">
+        <button class="botao" type="button" onclick="const r = document.documentElement; r.dataset.theme = r.dataset.theme === 'light' ? 'dark' : 'light'">Trocar tema</button>
+        <h1 class="marca assinatura" id="t-marca" aria-label="edgeling">
+        <svg viewBox="0 0 315 108" width="117" height="40" aria-hidden="true">
+            <path d="M32 52V39a13 13 0 0 0-26 0v26a13 13 0 0 0 13 13h19M79 0v84M79 39a13 13 0 0 0-26 0v26a13 13 0 0 0 26 0M126 20v69a13 13 0 0 1-13 13h-15M126 39a13 13 0 0 0-26 0v26a13 13 0 0 0 26 0M147 52h26V39a13 13 0 0 0-26 0v26a13 13 0 0 0 13 13h19M194 0v84M215 20v64M215 0v12M236 84V20M236 39a13 13 0 0 1 26 0v45M309 20v69a13 13 0 0 1-13 13h-15M309 39a13 13 0 0 0-26 0v26a13 13 0 0 0 26 0"/>
+            <path class="marca-acerto" d="M0 52h38"/>
+        </svg>
+        </h1>
+        <p>A assinatura tem uma espessura só e as mesmas curvas da volta de um pedido. No primeiro "e", a barra verde é o acerto: vai até o nó e para. O arco é o caminho mais longo, pela origem. O nome fica sempre em minúsculas.</p>
+        <ul class="lista">
+            <li><img src="../../site/assets/simbolo.svg" width="128" height="128" alt="Símbolo do edgeling em 128 pixels"></li>
+            <li><img src="../../site/assets/simbolo.svg" width="48" height="48" alt="Em 48 pixels"></li>
+            <li><img src="../../site/assets/simbolo.svg" width="16" height="16" alt="Em 16 pixels"></li>
+        </ul>
+    </div></section>
+
+    <section class="faixa" aria-labelledby="t-cores">
+        <div class="largura">
+        <h2 id="t-cores">Cores</h2>
+        <p>No percurso, verde é acerto ou nó, e cinza é quem foi à origem. Fora dele, o verde marca link, número de passo e ação principal.</p>
+        <ul class="lista cores">
+        <li><span style="background: var(--fundo)"></span><code>--fundo</code></li>
+        <li><span style="background: var(--superficie)"></span><code>--superficie</code></li>
+        <li><span style="background: var(--linha)"></span><code>--linha</code></li>
+        <li><span style="background: var(--texto)"></span><code>--texto</code></li>
+        <li><span style="background: var(--texto-fraco)"></span><code>--texto-fraco</code></li>
+        <li><span style="background: var(--destaque)"></span><code>--destaque</code></li>
+        <li><span style="background: var(--acerto)"></span><code>--acerto</code></li>
+        <li><span style="background: var(--longe)"></span><code>--longe</code></li>
+        <li><span style="background: var(--cheio)"></span><code>--cheio</code></li>
+        </ul>
+        </div>
+    </section>
+
+    <section aria-labelledby="t-texto"><div class="largura">
+        <h2 id="t-texto">Título de seção</h2>
+        <p>Texto corrido em fonte do sistema, com <a href="#t-texto">link</a> e <code>Cache-Status: edgeling; hit</code>.</p>
+        <p class="acoes"><button class="botao botao-cheio" type="button">Principal</button> <button class="botao" type="button">Secundário</button> <button class="botao" type="button" disabled>Desativado</button></p>
+        <pre>$ edgeling purge -c edgeling.toml --tag artigo
 <b>{"applied":["local"]}</b></pre>
-    <p>O percurso (trilhos, traço de acerto, de falta e de passagem direta) e o movimento estão em <a href="../../site/index.html">site/index.html</a>.</p>
+    </div></section>
+
+    <section aria-labelledby="t-volta"><div class="largura">
+        <h2 id="t-volta">A volta de um pedido</h2>
+        <p><code>--ms</code> é o tempo medido e dá o comprimento, na escala de <code>--total</code>. <code>--depois</code> é a soma do que veio antes e dá a ordem do movimento. O quadrado de cima é o nó; o de baixo, a cópia guardada.</p>
+        <div class="percurso" id="percurso">
+        <ol>
+            <li class="pedido guarda" style="--ms:129.7; --depois:0">
+                <div class="volta" aria-hidden="true"></div>
+                <div class="medida"><strong>129,7 ms</strong><div><h2>Falta, com cópia guardada</h2><code>class="pedido guarda" style="--ms:129.7; --depois:0"</code></div></div>
+            </li>
+            <li class="pedido acerto" style="--ms:.8; --depois:129.7">
+                <div class="volta" aria-hidden="true"></div>
+                <div class="medida"><strong>0,8 ms</strong><div><h2>Acerto</h2><code>class="pedido acerto" style="--ms:.8; --depois:129.7"</code></div></div>
+            </li>
+            <li class="pedido direto" style="--ms:127.7; --depois:130.5">
+                <div class="volta" aria-hidden="true"></div>
+                <div class="medida"><strong>127,7 ms</strong><div><h2>Passagem direta</h2><code>class="pedido direto" style="--ms:127.7; --depois:130.5"</code></div></div>
+            </li>
+        </ol>
+        </div>
+        <p><button class="botao" type="button" onclick="const p = document.getElementById('percurso'); p.classList.add('parado'); void p.offsetWidth; p.classList.remove('parado')">Repetir</button></p>
+    </div></section>
 </main>
 </body>
 </html>

@@ -15,8 +15,8 @@
     --texto: #f2f2ef;
     --texto-fraco: #a6a6a1;
     --destaque: #c6f432;        /* texto e links */
-    --edgeling: #c6f432;           /* a linha do edgeling e o traço do acerto */
-    --longe: #8a8a85;           /* traço de quem foi à origem */
+    --acerto: #c6f432;          /* o nó e a volta do acerto */
+    --longe: #8a8a85;           /* a volta de quem foi à origem */
     --cheio: #c6f432;           /* fundo de botão */
     --no-cheio: #0a0a0a;
     --titulo: "Big Shoulders", "Arial Narrow", sans-serif;
@@ -25,7 +25,7 @@
     --s1: 4px; --s2: 8px; --s3: 16px; --s4: 24px; --s5: 40px; --s6: 72px;
     --raio: 4px;
     --rapido: 120ms;
-    /* quanto o desenho do tempo é mais lento que o tempo medido */
+    /* quantas vezes o desenho é mais lento que o tempo medido */
     --lentidao: 12;
 }
 
@@ -38,7 +38,7 @@
         --texto: #121212;
         --texto-fraco: #52524d;
         --destaque: #3d5c00;
-        --edgeling: #5c8a00;
+        --acerto: #5c8a00;
         --longe: #6f6f69;
     }
 }
@@ -51,7 +51,7 @@
     --texto: #121212;
     --texto-fraco: #52524d;
     --destaque: #3d5c00;
-    --edgeling: #5c8a00;
+    --acerto: #5c8a00;
     --longe: #6f6f69;
 }
 
@@ -69,7 +69,7 @@ a:hover { text-decoration-thickness: 2px; }
 :focus-visible { outline: 2px solid var(--destaque); outline-offset: 3px; }
 
 h1, h2 { font-family: var(--titulo); font-weight: 800; line-height: .95; margin: 0; text-wrap: balance; }
-h1 { font-size: clamp(52px, 8vw, 112px); }
+h1 { font-size: clamp(64px, calc((100vw - 48px) / 9.25), 128px); }
 h2 { font-size: clamp(40px, 5vw, 64px); }
 h3 { font-size: 16px; margin: 0 0 var(--s2); }
 p { margin: var(--s3) 0; max-width: 62ch; }
@@ -82,7 +82,9 @@ code { overflow-wrap: anywhere; }
 .pular:focus { left: var(--s3); top: var(--s3); background: var(--fundo); padding: var(--s2); z-index: 1; }
 
 .topo { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); padding-block: var(--s3); }
-.marca { font: 800 32px/1 var(--titulo); color: var(--texto); text-decoration: none; border-left: 6px solid var(--edgeling); padding-left: var(--s2); }
+.marca { display: block; color: var(--texto); }
+.marca svg { display: block; fill: none; stroke: currentColor; stroke-width: 12; }
+.marca-acerto { stroke: var(--acerto); }
 .topo ul { display: flex; gap: var(--s4); list-style: none; margin: 0; padding: 0; }
 .topo ul a { color: var(--texto); }
 
@@ -120,71 +122,79 @@ pre b { font-weight: 700; color: var(--destaque); }
 
 /* Primeira dobra */
 
-.abertura { display: grid; gap: var(--s5); padding-block: var(--s4) var(--s6); }
-.abertura p { font-size: 18px; color: var(--texto-fraco); }
+.abertura { padding-block: var(--s3) var(--s6); }
+.chamada { display: grid; gap: var(--s3); margin-top: var(--s3); }
+.chamada p { margin: 0; font-size: 18px; color: var(--texto-fraco); }
 .acoes { display: flex; flex-wrap: wrap; gap: var(--s2); }
 
-@media (min-width: 1040px) {
-    .abertura { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: start; }
+@media (min-width: 900px) {
+    .chamada { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
 }
 
-/* O percurso: três trilhos (cliente, nó, origem) e o tempo correndo para baixo. */
+/* O percurso: cada pedido é uma volta que sai do cliente, à esquerda, e retorna. O comprimento é o tempo medido,
+   na mesma escala para os quatro: a ida e a volta à origem ocupam a largura toda, e o nó fica a 0,8 ms do cliente. */
 
-.percurso { margin: 0; --trilhos: minmax(120px, 5fr) 6fr; }
-.percurso ol { list-style: none; margin: 0; padding: 0; }
-.trilhos, .pedido { display: grid; grid-template-columns: var(--trilhos); column-gap: var(--s4); }
+.percurso { --total: 129.7; --no: calc(100% * .8 / var(--total)); --traco: 3px; margin: var(--s4) 0 0; }
+.percurso ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
 
-.trilhos > div { position: relative; height: 24px; font: 13px var(--dado); color: var(--texto-fraco); }
-.trilhos span { position: absolute; transform: translateX(-50%); }
-.trilhos span:nth-child(1) { left: 0; transform: none; }
-.trilhos span:nth-child(2) { left: 42%; color: var(--destaque); font-weight: 700; }
-.trilhos span:nth-child(3) { left: 100%; transform: translateX(-100%); }
+.escala { display: flex; gap: var(--s3); margin-bottom: var(--s2); font: 13px var(--dado); color: var(--texto-fraco); }
+.escala span:last-child { margin-left: auto; }
+.escala-no { color: var(--destaque); font-weight: 700; }
+.escala-no::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 6px; background: var(--acerto); }
 
-.desenho {
-    position: relative;
-    background:
-        linear-gradient(var(--edgeling), var(--edgeling)) 42% 0 / 4px 100% no-repeat,
-        linear-gradient(var(--linha), var(--linha)) 0 0 / 1px 100% no-repeat,
-        linear-gradient(var(--linha), var(--linha)) 100% 0 / 1px 100% no-repeat;
-}
-.desenho svg { display: block; position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.desenho path { fill: none; stroke: var(--longe); stroke-width: 2.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
-.desenho.acerto path { stroke: var(--edgeling); stroke-width: 3.5; }
-.desenho.direto path { stroke-dasharray: 7 5; }
+.pedido { position: relative; padding: 12px 56px 12px 32px; }
+.volta { position: absolute; inset: 0 auto 0 0; width: calc(100% * var(--ms) / var(--total)); }
+.volta::before, .volta::after { content: ""; position: absolute; inset: 0 0 50%; border: 0 solid var(--longe); }
+.volta::before { border-width: var(--traco) var(--traco) 0 0; border-top-right-radius: 999px; }
+.volta::after { inset: 50% 0 0; border-width: 0 var(--traco) var(--traco) 0; border-bottom-right-radius: 999px; }
+.direto .volta::before, .direto .volta::after { border-style: dashed; }
 
-.pedido { border-top: 1px solid var(--linha); }
-.pedido .desenho { min-height: 128px; }
-.pedido-acerto .desenho { min-height: 0; }
+/* O nó, no caminho de ida; embaixo, a cópia que ele guarda na volta. */
+.pedido:not(.acerto)::before, .guarda::after { content: ""; position: absolute; z-index: 1; left: var(--no); top: -3px; width: 9px; height: 9px; background: var(--acerto); }
+.guarda::after { top: auto; bottom: -3px; }
 
-.medida { padding-block: var(--s2); align-self: center; min-width: 0; }
-.medida h3 code { font-size: 13px; }
-.medida h3 { margin: 0; font-size: 14px; font-weight: 600; }
-.medida strong { display: block; font: 800 40px/1.05 var(--titulo); }
-.pedido-acerto .medida strong { color: var(--destaque); font-size: 64px; }
-.medida > code { display: block; font-size: 12px; color: var(--texto-fraco); }
+.medida { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s4); min-width: 0; }
+.medida > div { min-width: 0; }
+.medida h2 { font: 600 15px/1.4 var(--corpo); }
+.medida h2 code { font-size: 14px; }
+.medida strong { font: 800 56px/1 var(--titulo); min-width: 4.1em; }
+.medida div > code { font-size: 13px; color: var(--texto-fraco); }
 
-.percurso figcaption { border-top: 1px solid var(--linha); padding-top: var(--s3); font-size: 13px; color: var(--texto-fraco); display: flex; flex-wrap: wrap; gap: var(--s3); justify-content: space-between; align-items: center; }
-.percurso figcaption span { max-width: 56ch; }
+.acerto { --traco: 4px; padding-block: 0 var(--s2); }
+.acerto .volta { inset-block: calc(50% - 14px); }
+.acerto .volta::after { top: calc(50% - 1px); }
+.acerto .volta::before, .acerto .volta::after { border-color: var(--acerto); }
+.acerto strong { font-size: clamp(112px, 15.5vw, 216px); line-height: .92; min-width: 0; color: var(--acerto); }
 
-/* Com movimento, cada pedido aparece de cima para baixo, na ordem e na proporção do tempo medido. */
+.percurso figcaption { margin-top: var(--s4); font-size: 13px; color: var(--texto-fraco); display: flex; flex-wrap: wrap; gap: var(--s3); justify-content: space-between; align-items: center; }
+.percurso figcaption span { max-width: 78ch; }
+
+/* Com movimento, cada volta é desenhada na ordem dos pedidos: a ida, da esquerda para a direita, e depois o retorno.
+   A duração segue o tempo medido, então o acerto aparece pronto. */
 @media (prefers-reduced-motion: no-preference) {
-    .desenho svg {
-        animation: tempo calc(var(--ms) * var(--lentidao) * 1ms) linear calc(var(--depois) * var(--lentidao) * 1ms) both;
-    }
-    .acerto svg { animation-duration: 260ms; }
-    .percurso.parado svg { animation: none; }
+    .volta { --meia: calc(var(--ms) * var(--lentidao) * .5ms); --espera: calc(var(--depois) * var(--lentidao) * 1ms); }
+    .volta::before { animation: ida var(--meia) linear var(--espera) both; }
+    .volta::after { animation: retorno var(--meia) linear calc(var(--espera) + var(--meia)) both; }
+    .percurso.parado .volta::before, .percurso.parado .volta::after { animation: none; }
 }
 
-@keyframes tempo {
-    from { clip-path: inset(-4px -4px 100% -4px); }
-    to { clip-path: inset(-4px -4px -4px -4px); }
+@keyframes ida {
+    from { clip-path: inset(0 100% 0 0); }
+    to { clip-path: inset(0); }
 }
 
-@media (max-width: 560px) {
-    .percurso { --trilhos: 132px 1fr; column-gap: var(--s3); }
-    .trilhos, .pedido { column-gap: var(--s3); }
-    .trilhos span:nth-child(2) { transform: translateX(-10%); }
-    .percurso .trilhos > div { font-size: 11px; }
+@keyframes retorno {
+    from { clip-path: inset(0 0 0 100%); }
+    to { clip-path: inset(0); }
+}
+
+@media (max-width: 640px) {
+    .pedido { padding-right: 40px; padding-left: 20px; }
+    .medida > div { flex-basis: 100%; }
+    .medida strong { font-size: 44px; }
+    .acerto strong { font-size: 104px; }
+    .topo ul { gap: var(--s3); }
+    .marca svg { width: 96px; height: 33px; }
 }
 
 /* Seções */

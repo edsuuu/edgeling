@@ -6,7 +6,7 @@
     <title>edgeling: cache HTTP no seu servidor</title>
     <meta name="description" content="Um binário Go que fica na frente do seu site: cache HTTP, purge, TLS, métricas e vários nós.">
     <meta name="color-scheme" content="dark light">
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230a0a0a'/%3E%3Cpath d='M9 1v14' stroke='%23c6f432' stroke-width='3'/%3E%3Cpath d='M1 4l7 4-7 4' stroke='%23f2f2ef' stroke-width='1.5' fill='none'/%3E%3C/svg%3E">
+    <link rel="icon" type="image/svg+xml" href="assets/simbolo.svg">
     <link rel="preload" href="assets/big-shoulders-display-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="estilo.css">
 </head>
@@ -14,7 +14,12 @@
     <a class="pular" href="#conteudo">Pular para o conteúdo</a>
     <header class="largura">
         <nav class="topo" aria-label="Principal">
-            <a class="marca" href="./">edgeling</a>
+            <a class="marca" href="./" aria-label="edgeling, início">
+                <svg viewBox="0 0 315 108" width="117" height="40" aria-hidden="true">
+                    <path d="M32 52V39a13 13 0 0 0-26 0v26a13 13 0 0 0 13 13h19M79 0v84M79 39a13 13 0 0 0-26 0v26a13 13 0 0 0 26 0M126 20v69a13 13 0 0 1-13 13h-15M126 39a13 13 0 0 0-26 0v26a13 13 0 0 0 26 0M147 52h26V39a13 13 0 0 0-26 0v26a13 13 0 0 0 13 13h19M194 0v84M215 20v64M215 0v12M236 84V20M236 39a13 13 0 0 1 26 0v45M309 20v69a13 13 0 0 1-13 13h-15M309 39a13 13 0 0 0-26 0v26a13 13 0 0 0 26 0"/>
+                    <path class="marca-acerto" d="M0 52h38"/>
+                </svg>
+            </a>
             <ul>
                 <li><a href="#instalar">Instalar</a></li>
                 <li><a href="#limites">Limites</a></li>
@@ -25,9 +30,9 @@
 
     <main id="conteudo">
         <div class="largura abertura">
-            <div>
-                <h1>Sua CDN, no seu servidor</h1>
-                <p>O edgeling é um binário Go que fica na frente do seu site. Ela guarda o que a origem manda guardar, invalida na hora e divide o cache entre servidores.</p>
+            <h1>Sua CDN, no seu servidor</h1>
+            <div class="chamada">
+                <p>O edgeling é um binário Go que fica na frente do seu site. Ele guarda o que a origem manda guardar, invalida na hora e divide o cache entre servidores.</p>
                 <div class="acoes">
                     <a class="botao botao-cheio" href="#instalar">Instalar</a>
                     <a class="botao" href="#nao-entrou">Minha página não entra no cache</a>
@@ -35,45 +40,51 @@
             </div>
 
             <figure class="percurso" id="percurso">
-                <div class="trilhos" aria-hidden="true">
-                    <div><span>cliente</span><span>edgeling</span><span>origem</span></div>
-                </div>
+                <div class="escala" aria-hidden="true"><span>cliente</span><span class="escala-no">nó</span><span>origem</span></div>
                 <ol>
-                    <li class="pedido">
-                        <div class="desenho" style="--ms:129;--depois:0" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M0 4 L42 10 L100 16 L100 84 L42 90 L0 96"/></svg></div>
+                    <li class="pedido guarda" style="--ms:129.7; --depois:0">
+                        <div class="volta" aria-hidden="true"></div>
                         <div class="medida">
-                            <h3>Primeiro pedido: vai à origem e é guardado</h3>
-                            <strong>128,7 ms</strong>
-                            <code>Cache-Status: edgeling; fwd=miss; stored</code>
+                            <strong>129,7 ms</strong>
+                            <div>
+                                <h2>Primeiro pedido: vai à origem e é guardado</h2>
+                                <code>Cache-Status: edgeling; fwd=miss; stored</code>
+                            </div>
                         </div>
                     </li>
-                    <li class="pedido pedido-acerto">
-                        <div class="desenho acerto" style="--ms:1;--depois:129" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M0 12 L42 50 L0 88"/></svg></div>
+                    <li class="pedido acerto" style="--ms:.8; --depois:129.7">
+                        <div class="volta" aria-hidden="true"></div>
                         <div class="medida">
-                            <h3>O segundo pedido para no edgeling</h3>
-                            <strong>0,9 ms</strong>
-                            <code>Cache-Status: edgeling; hit; ttl=599</code>
+                            <strong>0,8 ms</strong>
+                            <div>
+                                <h2>O segundo pedido para no nó</h2>
+                                <code>Cache-Status: edgeling; hit; ttl=598</code>
+                            </div>
                         </div>
                     </li>
-                    <li class="pedido">
-                        <div class="desenho" style="--ms:127;--depois:150" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M0 4 L42 10 L100 16 L100 84 L42 90 L0 96"/></svg></div>
+                    <li class="pedido guarda" style="--ms:128.9; --depois:130.5">
+                        <div class="volta" aria-hidden="true"></div>
                         <div class="medida">
-                            <h3>Depois do <code>edgeling purge</code>: busca de novo</h3>
-                            <strong>126,8 ms</strong>
-                            <code>Cache-Status: edgeling; fwd=miss; stored</code>
+                            <strong>128,9 ms</strong>
+                            <div>
+                                <h2>Depois do <code>edgeling purge</code>: busca de novo</h2>
+                                <code>Cache-Status: edgeling; fwd=miss; stored</code>
+                            </div>
                         </div>
                     </li>
-                    <li class="pedido">
-                        <div class="desenho direto" style="--ms:129;--depois:277" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M0 4 L42 10 L100 16 L100 84 L42 90 L0 96"/></svg></div>
+                    <li class="pedido direto" style="--ms:127.7; --depois:259.4">
+                        <div class="volta" aria-hidden="true"></div>
                         <div class="medida">
-                            <h3>Com <code>X-Api-Key</code>: passa direto, sem guardar</h3>
-                            <strong>129,1 ms</strong>
-                            <code>Cache-Status: edgeling; fwd=bypass; detail="header:x-api-key"</code>
+                            <strong>127,7 ms</strong>
+                            <div>
+                                <h2>Com <code>X-Api-Key</code>: passa direto, sem guardar</h2>
+                                <code>Cache-Status: edgeling; fwd=bypass; detail="header:x-api-key"</code>
+                            </div>
                         </div>
                     </li>
                 </ol>
                 <figcaption>
-                    <span>Medido em uma máquina só, com uma origem de teste que espera 120 ms. Mediana de 21 pedidos pelo <code>curl</code>.</span>
+                    <span>O comprimento de cada volta está na escala do tempo. Medido em uma máquina só, com uma origem de teste que espera 120 ms. Mediana de 21 pedidos pelo <code>curl</code>.</span>
                     <button class="botao" type="button" id="repetir" hidden>Repetir</button>
                 </figcaption>
             </figure>
@@ -115,7 +126,7 @@ origin = "http://127.0.0.1:3000"</pre>
         <section id="nao-entrou" aria-labelledby="t-nao">
             <div class="largura">
                 <h2 id="t-nao">Minha página não entra no cache</h2>
-                <p>Toda resposta sai com o cabeçalho <code>Cache-Status</code>. Peça a página duas vezes e leia o segundo.</p>
+                <p>Toda resposta sai com o cabeçalho <code>Cache-Status</code>. Peça a página duas vezes e leia o da segunda.</p>
                 <table class="diagnostico">
                     <thead><tr><th scope="col">O que você lê</th><th scope="col">O que fazer</th></tr></thead>
                     <tbody>
@@ -198,7 +209,7 @@ OK</pre>
 
         <section id="limites" aria-labelledby="t-limites">
             <div class="largura">
-                <h2 id="t-limites">O que ela não faz</h2>
+                <h2 id="t-limites">O que ele não faz</h2>
                 <ul class="limites">
                     <li>Sem HTTP/3, compressão no nó, WAF nem limite de taxa.</li>
                     <li>Não escolhe o servidor do visitante: isso é do seu DNS ou balanceador.</li>
