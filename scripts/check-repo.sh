@@ -24,6 +24,14 @@ for word in forward_headers allow_private_origin stale-while-revalidate; do
     grep -q -- "$word" README.md || fail "README não cita $word"
 done
 
+# HEAD com cache frio nunca é guardado: um comando de conferência com curl -I mostra "miss" para sempre.
+head_commands=$(grep -rnE 'curl (-[A-Za-z]*I[A-Za-z]*|.*--head) ' README.md README.en.md docs/configuracao.md site/index.html || true)
+[[ -z $head_commands ]] || fail "conferência com HEAD (use GET): $head_commands"
+
+# A instalação à mão precisa criar o usuário que a unidade exige.
+unit_user=$(sed -n 's/^User=//p' deploy/borda.service)
+grep -qE "useradd .* $unit_user\$" README.md || fail "README não cria o usuário $unit_user da unidade"
+
 # Só pode apontar para fora o que leva ao próprio repositório.
 external=$(grep -rhoE "(src|href|srcset|poster)=[\"'](https?:)?//[^\"']*|url\([\"']?(https?:)?//[^)]*|@import[^;]*//[^;]*" \
     --include='*.html' --include='*.css' site | grep -vE '(href)=.https://github\.com/edsuuu/borda([/#]|$)' || true)

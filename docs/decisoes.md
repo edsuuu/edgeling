@@ -346,3 +346,9 @@ Substitui a recusa de `[cluster]` da T1 e a resposta `{"applied":["local"]}` da 
 - Relato de segurança e de conduta pelo relato privado do GitHub, para não pôr e-mail no repositório.
 - `check-repo.sh` olha os arquivos versionados e os ainda não adicionados; endereços em domínios reservados (`.test`, `example.com`) não contam como e-mail.
 - Não testado: os três workflows no GitHub (só a sintaxe YAML foi lida), o job `install-smoke` e o `deploy-pages`.
+
+Correções da revisão da T8:
+
+- A página conferia o acerto com `curl -sI`. `HEAD` com cache frio não é guardado, então agora o comando é um `GET`.
+- O exemplo da página passou a usar `127.0.0.1:4151` e `dir = "cache"`: com a porta 80 e `/var/cache/borda`, o `run` falhava sem root. A produção ficou no README, em "Em produção".
+- A instalação à mão no README cria o usuário `borda` e o arquivo em `/etc/borda`. O `check-repo.sh` trava as duas regressões.

@@ -73,7 +73,7 @@ Toda resposta sai com o cabeçalho `Cache-Status`. Peça a página duas vezes e 
 |---|---|---|
 | `borda; hit; ttl=…` | Saiu do cache | Nada |
 | `borda; fwd=miss; stored` | Foi à origem e guardou | Peça de novo |
-| `borda; fwd=miss` sem `stored` | A resposta não pode ser guardada | A origem precisa mandar `max-age`, `s-maxage` ou `Expires`. Com `Set-Cookie`, `private`, `no-store` ou `Vary: *` ela nunca é guardada |
+| `borda; fwd=miss` sem `stored` | A resposta não pode ser guardada | A origem precisa mandar `max-age`, `s-maxage` ou `Expires`. Com `Set-Cookie`, `private`, `no-store` ou `Vary: *` ela nunca é guardada. `HEAD` (`curl -I`) e `Range` sem o objeto em cache também aparecem assim: confira com `GET` |
 | `borda; fwd=bypass; detail="header:nome"` | Passagem direta: chegou um cabeçalho que a borda não conhece | Ver abaixo |
 | `borda; fwd=bypass` | Método diferente de `GET` e `HEAD`, `GET` com corpo, WebSocket ou `Cache-Control: no-store` no pedido | É o esperado |
 | `borda; fwd=stale` | O objeto venceu e foi preciso voltar à origem | Aumente o prazo se isso for cedo demais |
@@ -111,7 +111,22 @@ origin = "http://127.0.0.1:3000"
 
 Aponte o DNS do site para o servidor. Para HTTPS, `tls.mode = "files"` (seu certificado) ou `"acme"` (Let's Encrypt), em [docs/configuracao.md](docs/configuracao.md). `systemctl reload` ou `SIGHUP` troca sites e certificados sem derrubar conexões.
 
-No Linux com systemd, `deploy/install.sh` baixa o binário de uma release, confere o SHA-256 e instala o serviço. Enquanto não houver release publicada, compile e copie `borda` para `/usr/local/bin` e `deploy/borda.service` para `/etc/systemd/system`.
+No Linux com systemd, `deploy/install.sh` baixa o binário de uma release, confere o SHA-256 e instala o serviço.
+
+Enquanto não houver release publicada, instale à mão. Compile no servidor (passo 1 acima), grave o `borda.toml` de produção como `producao.toml` na pasta do repositório e rode:
+
+```sh
+sudo useradd --system --user-group --no-create-home --shell /usr/sbin/nologin borda
+sudo install -m 0755 borda /usr/local/bin/borda
+sudo install -m 0644 deploy/borda.service /etc/systemd/system/borda.service
+sudo install -d -m 0755 /etc/borda
+sudo install -m 0640 -g borda producao.toml /etc/borda/borda.toml
+sudo -u borda /usr/local/bin/borda check -c /etc/borda/borda.toml
+sudo systemctl daemon-reload
+sudo systemctl enable --now borda
+```
+
+A unidade roda como o usuário `borda` e cria `/var/cache/borda` sozinha. Certificados e o `admin.token`, se houver, também precisam ser legíveis por esse usuário.
 
 ## Purge
 
