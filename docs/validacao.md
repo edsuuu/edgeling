@@ -1,8 +1,8 @@
 # borda: validação
 
-Gerado por `./scripts/aceite.sh` em 2026-12-23 05:57, no commit fb61675, go1.27.5 darwin/arm64, macOS 27.2.1.
+Gerado por `./scripts/aceite.sh` em 2026-12-23 06:20, no commit 020529b, go1.27.5 darwin/arm64, macOS 27.2.1.
 
-Resultado: **17/17 passou**, depois de conferir à mão o critério 13. O script deu 16/17: a prova dele reprovou o 13 por um erro da própria prova (defeito 1 da Conferência manual).
+Resultado: **17/17 passou**.
 
 | # | Critério | Resultado |
 |---|---|---|
@@ -18,7 +18,7 @@ Resultado: **17/17 passou**, depois de conferir à mão o critério 13. O script
 | 10 | TLS | passou |
 | 11 | Métricas | passou |
 | 12 | Vários nós | passou |
-| 13 | Limite de disco | passou, conferido à mão (a prova do script falhou) |
+| 13 | Limite de disco | passou |
 | 14 | Quedas | passou |
 | 15 | Desempenho mínimo | passou |
 | 16 | Repositório | passou |
@@ -29,7 +29,7 @@ Resultado: **17/17 passou**, depois de conferir à mão o critério 13. O script
 ### 1. Primeiro uso: passou
 
 - Comando: `./scripts/demo.sh`, e o README seguido à mão (ver Conferência manual)
-- Data: 2026-12-23 05:52
+- Data: 2026-12-23 06:15
 - Não testado: o `git clone` do GitHub, porque o repositório não foi publicado
 
 ```
@@ -41,7 +41,7 @@ Cache-Control: max-age=60
 Cache-Status: borda; fwd=miss; stored
 Content-Length: 15
 Content-Type: text/plain; charset=utf-8
-Date: Wed, 23 Dec 2026 08:52:28 GMT
+Date: Wed, 23 Dec 2026 09:15:07 GMT
 Server: BaseHTTP/0.6 Python/3.9.6
 
 olá da origem
@@ -54,7 +54,7 @@ Cache-Control: max-age=60
 Cache-Status: borda; hit; ttl=58
 Content-Length: 15
 Content-Type: text/plain; charset=utf-8
-Date: Wed, 23 Dec 2026 08:52:28 GMT
+Date: Wed, 23 Dec 2026 09:15:07 GMT
 Server: BaseHTTP/0.6 Python/3.9.6
 
 olá da origem
@@ -69,12 +69,12 @@ OK: 1 miss, 1 hit, origem=1
 ### 2. RFC 9111 por suíte externa: passou
 
 - Comando: `./scripts/cache-tests.sh` e `./scripts/cache-tests.sh --controle`
-- Data: 2026-12-23 05:54
+- Data: 2026-12-23 06:17
 
 ```
 baixando a suíte em 9cb2113...
 
-added 3 packages in 2s
+added 3 packages in 1s
 rodando a suíte...
 pass 295
 optional_fail 25: freshness-expires-invalid-date, cc-resp-no-cache-revalidate, heuristic-200-cached, heuristic-203-cached, heuristic-204-cached, heuristic-404-cached, heuristic-405-cached, heuristic-410-cached, heuristic-414-cached, heuristic-501-cached, heuristic-599-cached, y2038-expires-rfc850-44-years, y2038-expires-rfc850-48-years, method-POST, status-200-must-understand, vary-cache-key, vary-normalise-lang-order, vary-normalise-lang-select, conditional-lm-fresh-no-lm, partial-store-partial-reuse-partial, partial-store-partial-reuse-partial-byterange, partial-store-partial-reuse-partial-absent, partial-store-partial-reuse-partial-suffix, partial-store-partial-complete, other-set-cookie
@@ -90,7 +90,7 @@ grupo invalidação: 8 de 8 obrigatórios e ótimos (100%)
 cache-tests: OK
 baixando a suíte em 9cb2113...
 
-added 3 packages in 740ms
+added 3 packages in 692ms
 rodando a suíte...
 pass 22
 fail 6: freshness-s-maxage-shared, freshness-max-age-leading-zero, cc-resp-no-store-old-new, cc-resp-no-store-old-max-age, cdn-fresh-cc-nostore, interim-not-cached
@@ -105,132 +105,121 @@ grupo validação: 0 de 22 obrigatórios e ótimos (0%)
 grupo invalidação: 0 de 8 obrigatórios e ótimos (0%)
 
 cache-tests: REPROVADO
-freshness-max-age tem de passar e deu optional_fail
-vary-match tem de passar e deu dependency_fail
-exceção sobrando: y2038-if-unmodified-since-int32-min deu yes
-exceção sobrando: y2038-if-unmodified-since-int32-max-plus-1 deu yes
-exceção sobrando: y2038-if-unmodified-since-uint32-max-plus-1 deu yes
-exceção sobrando: conditional-etag-forward-unquoted deu no
-grupo frescor abaixo de 80%
-grupo Vary abaixo de 80%
-grupo validação abaixo de 80%
-grupo invalidação abaixo de 80%
-controle: proxy sem cache reprovado, como esperado
 ```
 
 ### 3. RFC 9111 por tabela: passou
 
 - Comando: `go test -cover ./internal/rfc9111/`
-- Data: 2026-12-23 05:54
+- Data: 2026-12-23 06:17
 
 ```
-ok  	github.com/edsuuu/borda/internal/rfc9111	0.319s	coverage: 99.6% of statements
+ok  	github.com/edsuuu/borda/internal/rfc9111	0.216s	coverage: 99.6% of statements
 ```
 
 ### 4. Coalescência: passou
 
 - Comando: `go test -race -run Coalesce ./internal/engine/` e `qa/ataques.py coalescencia`
-- Data: 2026-12-23 05:55
+- Data: 2026-12-23 06:17
 
 ```
-    flight_test.go:68: 1000 clients, slowest first byte 50ms of 1.025s
---- PASS: TestCoalesceThousand (4.78s)
+    flight_test.go:72: 1000 clients, slowest first byte 50ms of 1.025s
+--- PASS: TestCoalesceThousand (3.86s)
 --- PASS: TestCoalesceUncacheableNotShared (0.04s)
 --- PASS: TestCoalesceAlwaysRevalidated (0.01s)
 --- PASS: TestCoalesceAuthorizationNotShared (0.01s)
 --- PASS: TestCoalesceLeaderDisconnect (0.01s)
 --- PASS: TestCoalesceVaryMismatch (0.01s)
 --- PASS: TestCoalesceOriginFailureShared (0.01s)
-ok  	github.com/edsuuu/borda/internal/engine	6.259s
+ok  	github.com/edsuuu/borda/internal/engine	5.310s
 ok     1000 pedidos simultâneos a um recurso frio: origem=1, corpos completos=1000
-ok     seguidores recebem antes de o líder terminar: último primeiro byte em 0.51s, primeira resposta completa em 3.02s
+ok     seguidores recebem antes de o líder terminar: último primeiro byte em 0.51s, primeira resposta completa em 3.01s
 ok     a borda continua de pé depois de 'coalescencia': pid ativo=True
 ```
 
 ### 5. Revalidação e stale: passou
 
 - Comando: `go test -race` nos testes de revalidação de `internal/engine`
-- Data: 2026-12-23 05:55
+- Data: 2026-12-23 06:17
 
 ```
---- PASS: TestRevalidate304Freshens (0.01s)
---- PASS: TestRevalidationOutcomes (0.05s)
---- PASS: TestStaleWhileRevalidate (0.01s)
---- PASS: TestStaleIfError (0.02s)
+--- PASS: TestRevalidate304Freshens (0.02s)
+--- PASS: TestRevalidationOutcomes (0.08s)
+--- PASS: TestStaleWhileRevalidate (0.02s)
+--- PASS: TestStaleIfError (0.03s)
 --- PASS: TestMustRevalidateNeverStale (0.02s)
-ok  	github.com/edsuuu/borda/internal/engine	1.459s
+ok  	github.com/edsuuu/borda/internal/engine	1.342s
 ```
 
 ### 6. Purge: passou
 
 - Comando: `go test -race` nos testes de purge de `e2e`, `engine`, `admin` e `cmd/borda`
-- Data: 2026-12-23 05:55
+- Data: 2026-12-23 06:17
 - Não testado: queda de energia depois do `200`
 
 ```
---- PASS: TestPurgeURLBothSchemes (0.11s)
+--- PASS: TestPurgeURLBothSchemes (0.20s)
 --- PASS: TestPurgeEncodedURL (0.03s)
---- PASS: TestPurgeByTagAndPrefix (0.10s)
+--- PASS: TestPurgeByTagAndPrefix (0.09s)
 --- PASS: TestPurgeAuth (0.02s)
---- PASS: TestPurgeUnknownHost404 (0.01s)
---- PASS: TestPurgeDuringFlight (0.07s)
-ok  	github.com/edsuuu/borda/internal/e2e	1.774s
---- PASS: TestPurgeFollowerOfOlderFlight (0.02s)
+--- PASS: TestPurgeUnknownHost404 (0.02s)
+--- PASS: TestPurgeDuringFlight (0.06s)
+ok  	github.com/edsuuu/borda/internal/e2e	1.801s
+--- PASS: TestPurgeFollowerOfOlderFlight (0.06s)
 --- PASS: TestPurgeDuringRevalidation (0.02s)
---- PASS: TestPurgedObjectDoesNotCoverFailure (0.01s)
-ok  	github.com/edsuuu/borda/internal/engine	1.227s
+--- PASS: TestPurgedObjectDoesNotCoverFailure (0.02s)
+ok  	github.com/edsuuu/borda/internal/engine	1.559s
 --- PASS: TestJournalWriteFailure (0.03s)
---- PASS: TestPurgeRequests (0.16s)
-ok  	github.com/edsuuu/borda/internal/admin	1.527s
---- PASS: TestPurgeCommand (0.05s)
-ok  	github.com/edsuuu/borda/cmd/borda	1.463s
+--- PASS: TestPurgeRequests (0.20s)
+ok  	github.com/edsuuu/borda/internal/admin	1.551s
+--- PASS: TestPurgeCommand (0.03s)
+ok  	github.com/edsuuu/borda/cmd/borda	1.408s
 ```
 
 ### 7. Envenenamento de cache: passou
 
 - Comando: `go test -race` na suíte adversarial
-- Data: 2026-12-23 05:55
+- Data: 2026-12-23 06:17
 
 ```
---- PASS: TestAdversarialUnkeyedHeaderNotCached (0.70s)
---- PASS: TestAdversarialUnknownHeaderNotShared (0.23s)
---- PASS: TestAdversarialHopByHopHeaderNotForwarded (0.07s)
---- PASS: TestAdversarialFatGetNotShared (0.06s)
+--- PASS: TestAdversarialUnkeyedHeaderNotCached (0.55s)
+--- PASS: TestAdversarialUnknownHeaderNotShared (0.12s)
+--- PASS: TestAdversarialHopByHopHeaderNotForwarded (0.03s)
+--- PASS: TestAdversarialFatGetNotShared (0.02s)
 --- PASS: TestAdversarialUnknownHostNotStored (0.02s)
---- PASS: TestAdversarialHostPortNotReflected (0.05s)
---- PASS: TestE2ENeverShared (0.34s)
---- PASS: TestVaryFirstRequestForwardsHeader (0.21s)
---- PASS: TestVaryCoversEveryUnknownHeader (0.03s)
---- PASS: TestOriginHeaderKeyed (0.07s)
---- PASS: TestSessionNeverShared (0.15s)
-ok  	github.com/edsuuu/borda/internal/e2e	3.356s
---- PASS: TestCoalesceAuthorizationNotShared (0.04s)
-ok  	github.com/edsuuu/borda/internal/engine	1.410s
+--- PASS: TestAdversarialHostPortNotReflected (0.01s)
+--- PASS: TestE2ENeverShared (0.15s)
+--- PASS: TestVaryFirstRequestForwardsHeader (0.07s)
+--- PASS: TestVaryCoversEveryUnknownHeader (0.01s)
+--- PASS: TestOriginHeaderKeyed (0.02s)
+--- PASS: TestSessionNeverShared (0.07s)
+ok  	github.com/edsuuu/borda/internal/e2e	2.213s
+--- PASS: TestCoalesceAuthorizationNotShared (0.05s)
+ok  	github.com/edsuuu/borda/internal/engine	1.204s
 --- PASS: TestTargetMatchesAdmit (0.00s)
-ok  	github.com/edsuuu/borda/internal/guard	1.361s
+ok  	github.com/edsuuu/borda/internal/guard	1.319s
 --- PASS: TestKeyEqualsOriginTarget (0.01s)
 --- PASS: TestOriginIsNeverChosenByTheTarget (0.00s)
-ok  	github.com/edsuuu/borda/internal/origin	1.368s
+ok  	github.com/edsuuu/borda/internal/origin	1.363s
 --- PASS: TestDecideAuthorization (0.00s)
 --- PASS: TestStorable (0.00s)
-ok  	github.com/edsuuu/borda/internal/rfc9111	1.454s
+ok  	github.com/edsuuu/borda/internal/rfc9111	1.323s
 ```
 
 ### 8. SSRF: passou
 
 - Comando: `go test -race` nos testes de origem, alvo e redirect, e `qa/ataques.py ssrf`
-- Data: 2026-12-23 05:55
+- Data: 2026-12-23 06:17
 
 ```
 --- PASS: TestBlocked (0.00s)
 --- PASS: TestDialControlRefusesUnreadableAddress (0.00s)
 --- PASS: TestDialGuardAfterDNS (0.00s)
-ok  	github.com/edsuuu/borda/internal/origin	1.310s
---- PASS: TestAdversarialOriginRedirectNotFollowed (0.04s)
---- PASS: TestAdversarialPrivateOrigin502 (0.04s)
---- PASS: TestE2EBlockedOrigin502 (0.03s)
---- PASS: TestPurgeUnknownHost404 (0.03s)
-ok  	github.com/edsuuu/borda/internal/e2e	1.348s
+ok  	github.com/edsuuu/borda/internal/origin	1.345s
+--- PASS: TestAdversarialOriginRedirectNotFollowed (0.01s)
+--- PASS: TestAdversarialPrivateOrigin502 (0.01s)
+--- PASS: TestE2EBlockedOrigin502 (0.01s)
+--- PASS: TestPurgeUnknownHost404 (0.01s)
+ok  	github.com/edsuuu/borda/internal/e2e	1.284s
 --- PASS: TestGuardTargets (0.00s)
 ok  	github.com/edsuuu/borda/internal/guard	1.332s
 ok     origem por nome que resolve para loopback: status=502, Cache-Status='borda; fwd=miss', origem=0, bloqueadas=1
@@ -242,45 +231,45 @@ ok     a borda continua de pé depois de 'ssrf': pid ativo=True
 ### 9. Range e condicional do cliente: passou
 
 - Comando: `go test -race` em `internal/e2e`
-- Data: 2026-12-23 05:55
+- Data: 2026-12-23 06:17
 
 ```
---- PASS: TestCachedNon200KeepsStatus (0.28s)
---- PASS: TestRangeAndConditionalFromCache (0.12s)
-ok  	github.com/edsuuu/borda/internal/e2e	1.789s
+--- PASS: TestCachedNon200KeepsStatus (0.03s)
+--- PASS: TestRangeAndConditionalFromCache (0.01s)
+ok  	github.com/edsuuu/borda/internal/e2e	1.398s
 ```
 
 ### 10. TLS: passou
 
 - Comando: `go test -race` em `internal/serve`, com Pebble no próprio processo
-- Data: 2026-12-23 05:55
+- Data: 2026-12-23 06:18
 - Não testado: Let's Encrypt real e renovação, que pedem domínio e IP público
 
 ```
---- PASS: TestACMEIssuesWithPebble (1.16s)
---- PASS: TestTLSBySNI (0.06s)
---- PASS: TestHTTP2Negotiated (0.03s)
---- PASS: TestReloadSwapsCertificate (0.07s)
---- PASS: TestReloadInvalidKeepsOld (0.04s)
-ok  	github.com/edsuuu/borda/internal/serve	2.761s
+--- PASS: TestACMEIssuesWithPebble (1.06s)
+--- PASS: TestTLSBySNI (0.03s)
+--- PASS: TestHTTP2Negotiated (0.01s)
+--- PASS: TestReloadSwapsCertificate (0.02s)
+--- PASS: TestReloadInvalidKeepsOld (0.01s)
+ok  	github.com/edsuuu/borda/internal/serve	2.412s
 ```
 
 ### 11. Métricas: passou
 
 - Comando: `go test -race` em `internal/metrics` e `internal/e2e`
-- Data: 2026-12-23 05:55
+- Data: 2026-12-23 06:18
 
 ```
 --- PASS: TestMetricsExposition (0.00s)
-ok  	github.com/edsuuu/borda/internal/metrics	1.337s
---- PASS: TestMetricsMatchTraffic (0.05s)
-ok  	github.com/edsuuu/borda/internal/e2e	1.404s
+ok  	github.com/edsuuu/borda/internal/metrics	1.234s
+--- PASS: TestMetricsMatchTraffic (0.02s)
+ok  	github.com/edsuuu/borda/internal/e2e	1.159s
 ```
 
 ### 12. Vários nós: passou
 
 - Comando: `./scripts/cluster-demo.sh` e `go test -race` em `internal/cluster`
-- Data: 2026-12-23 05:55
+- Data: 2026-12-23 06:18
 - Não testado: nós em máquinas ou redes diferentes e partição de rede
 
 ```
@@ -301,47 +290,45 @@ POST invalidou em 3/3
 kill -9 no nó 2, POST no nó 1, kill -9 no nó 1, e o nó 2 volta só com o nó 3 de pé
 POST perdido pelo nó 2 chegou a ele pelo nó 3
 OK
---- PASS: TestForwardOneFetch (0.18s)
---- PASS: TestForwardFallback (0.16s)
---- PASS: TestForwardKeepsScheme (0.16s)
---- PASS: TestPurgeBroadcast (0.37s)
---- PASS: TestRejoinCatchesUp (0.36s)
---- PASS: TestUnsafeMethodInvalidatesOwner (0.39s)
-ok  	github.com/edsuuu/borda/internal/cluster	2.789s
+--- PASS: TestForwardOneFetch (0.15s)
+--- PASS: TestForwardFallback (0.12s)
+--- PASS: TestForwardKeepsScheme (0.13s)
+--- PASS: TestPurgeBroadcast (0.18s)
+--- PASS: TestRejoinCatchesUp (0.20s)
+--- PASS: TestUnsafeMethodInvalidatesOwner (0.26s)
+ok  	github.com/edsuuu/borda/internal/cluster	2.387s
 ```
 
-### 13. Limite de disco: passou, conferido à mão
+### 13. Limite de disco: passou
 
 - Comando: `go test -race` em `internal/store` e `qa/ataques.py disco`
-- Data: 2026-12-23 05:55
+- Data: 2026-12-23 06:18
 
 ```
---- PASS: TestLRUEvictsOldest (2.55s)
+--- PASS: TestLRUEvictsOldest (1.05s)
 --- PASS: TestImpossibleObjectEvictsNothing (0.00s)
---- PASS: TestConcurrentWritesRespectMaxSize (2.78s)
+--- PASS: TestConcurrentWritesRespectMaxSize (1.88s)
 --- PASS: TestReopenWithSmallerLimit (0.01s)
-ok  	github.com/edsuuu/borda/internal/store	6.887s
-ok     200 MB em cache de 50 MB com 50 buscas simultâneas: respostas inteiras=200, maior tamanho visto em cache/=48.0 MB
-FALHOU os mais recentes continuam em cache: 6 de 10 em hit
+ok  	github.com/edsuuu/borda/internal/store	4.300s
+ok     200 MB em cache de 50 MB com 50 buscas simultâneas: respostas inteiras=200, maior tamanho visto em cache/=42.8 MB
+ok     os mais recentes continuam em cache: 10 dos 10 últimos guardados em hit, 196 guardados
 ok     a borda continua de pé depois de 'disco': pid ativo=True
 ```
-
-O `FALHOU` acima é da prova, não da borda: ela conta como "mais recentes" os números de pedido mais altos, e com 50 conexões em ritmos diferentes alguns deles terminam bem antes do fim. Medida por fora, com a mesma divisão de trabalho, em 15 rodadas: maior tamanho do diretório, com o `purge.log`, 49,0 MB; os 10 últimos objetos a terminar em `hit` em 15 de 15; todo objeto ausente tinha terminado entre o 89º e o 150º lugar de 200, e só cabem 49.
 
 ### 14. Quedas: passou
 
 - Comando: `go test -race` de queda e recarga, e `qa/ataques.py origem-fora`
-- Data: 2026-12-23 05:56
+- Data: 2026-12-23 06:18
 - Não testado: queda de energia
 
 ```
---- PASS: TestKillDuringWrite (0.08s)
---- PASS: TestReloadSwapsSitesAndOrigins (0.03s)
-ok  	github.com/edsuuu/borda/cmd/borda	1.502s
---- PASS: TestRecoverAfterCrash (0.05s)
-ok  	github.com/edsuuu/borda/internal/store	1.215s
---- PASS: TestReloadInvalidKeepsOld (0.05s)
-ok  	github.com/edsuuu/borda/internal/serve	1.360s
+--- PASS: TestKillDuringWrite (0.05s)
+--- PASS: TestReloadSwapsSitesAndOrigins (0.01s)
+ok  	github.com/edsuuu/borda/cmd/borda	1.448s
+--- PASS: TestRecoverAfterCrash (0.01s)
+ok  	github.com/edsuuu/borda/internal/store	1.187s
+--- PASS: TestReloadInvalidKeepsOld (0.03s)
+ok  	github.com/edsuuu/borda/internal/serve	1.420s
 ok     origem fora, sem cópia: status=502, Cache-Status='borda; fwd=miss'
 ok     origem fora, com cópia fresca: status=200, Cache-Status='borda; hit; ttl=599'
 ok     a borda continua de pé depois de 'origem-fora': pid ativo=True
@@ -350,40 +337,40 @@ ok     a borda continua de pé depois de 'origem-fora': pid ativo=True
 ### 15. Desempenho mínimo: passou
 
 - Comando: `./scripts/bench.sh`, com a máquina dividida com outros times
-- Data: 2026-12-23 05:56
+- Data: 2026-12-23 06:18
 - Não testado: com a máquina livre
 
 ```
-carga média antes: 12.11 em 8 núcleos
+carga média antes: 5.78 em 8 núcleos
 compilando...
-objeto=10240 bytes conexões=50 tempo=10.004s
-acertos=129391 falhas=0 buscas na origem=1
-req/s=12934 p50=2.686666ms p99=18.772959ms máximo=81.129ms
+objeto=10240 bytes conexões=50 tempo=10.001s
+acertos=249288 falhas=0 buscas na origem=1
+req/s=24925 p50=978µs p99=9.310417ms máximo=37.313792ms
 bench: OK
 ```
 
 ### 16. Repositório: passou
 
 - Comando: `./scripts/check-repo.sh`, mais vídeo e prints na página
-- Data: 2026-12-23 05:56
+- Data: 2026-12-23 06:19
 - Não testado: os workflows no GitHub (CI, release e Pages) e a unidade systemd em Linux
 
 ```
-ok  	github.com/edsuuu/borda/cmd/borda	1.582s
-ok  	github.com/edsuuu/borda/internal/admin	1.467s
-ok  	github.com/edsuuu/borda/internal/cluster	7.069s
-ok  	github.com/edsuuu/borda/internal/config	1.531s
-ok  	github.com/edsuuu/borda/internal/e2e	3.060s
+ok  	github.com/edsuuu/borda/cmd/borda	1.402s
+ok  	github.com/edsuuu/borda/internal/admin	1.371s
+ok  	github.com/edsuuu/borda/internal/cluster	7.026s
+ok  	github.com/edsuuu/borda/internal/config	1.259s
+ok  	github.com/edsuuu/borda/internal/e2e	3.292s
 ?   	github.com/edsuuu/borda/internal/e2e/load	[no test files]
 ?   	github.com/edsuuu/borda/internal/e2e/nocache	[no test files]
-ok  	github.com/edsuuu/borda/internal/engine	8.584s
-ok  	github.com/edsuuu/borda/internal/guard	1.358s
-ok  	github.com/edsuuu/borda/internal/metrics	1.343s
-ok  	github.com/edsuuu/borda/internal/origin	1.388s
-ok  	github.com/edsuuu/borda/internal/purge	10.559s
-ok  	github.com/edsuuu/borda/internal/rfc9111	1.347s
-ok  	github.com/edsuuu/borda/internal/serve	1.722s
-ok  	github.com/edsuuu/borda/internal/store	7.755s
+ok  	github.com/edsuuu/borda/internal/engine	6.347s
+ok  	github.com/edsuuu/borda/internal/guard	1.335s
+ok  	github.com/edsuuu/borda/internal/metrics	1.394s
+ok  	github.com/edsuuu/borda/internal/origin	1.276s
+ok  	github.com/edsuuu/borda/internal/purge	6.750s
+ok  	github.com/edsuuu/borda/internal/rfc9111	1.474s
+ok  	github.com/edsuuu/borda/internal/serve	2.630s
+ok  	github.com/edsuuu/borda/internal/store	5.401s
 build linux/amd64
 build linux/arm64
 build darwin/arm64
@@ -394,20 +381,22 @@ site/assets/demo.mp4: 44.800000 s, usado na página com os quatro prints
 ### 17. O resto passa direto: passou
 
 - Comando: `go test -race` em `internal/e2e`
-- Data: 2026-12-23 05:56
+- Data: 2026-12-23 06:19
 
 ```
 --- PASS: TestApiKeyPassesThrough (0.02s)
---- PASS: TestGzipOnlyOrigin (0.03s)
+--- PASS: TestGzipOnlyOrigin (0.04s)
 --- PASS: TestLastModifiedOnlyNotCached (0.01s)
-ok  	github.com/edsuuu/borda/internal/e2e	1.470s
+ok  	github.com/edsuuu/borda/internal/e2e	1.483s
 ```
 
-## Ataques manuais: falhou
+## Ataques manuais: ok
 
-Comando: `python3 qa/ataques.py borda host transfer-encoding idiomas inventados token`.
+Comando: `python3 qa/ataques.py borda parado host transfer-encoding idiomas inventados token`.
 
 ```
+ok     um cliente que não lê não prende os outros da mesma busca: status=200, recebidos=41943040 de 41943040, em 61s, origem=1, Cache-Status='borda; fwd=miss; collapsed'
+ok     a borda continua de pé depois de 'parado': pid ativo=True
 ok     Host b'site.test evil.test': ['HTTP/1.1 400 Bad Request: malformed Host header']
 ok     Host b'site .test': ['HTTP/1.1 400 Bad Request: malformed Host header']
 ok     Host b'site.test\tevil.test': ['HTTP/1.1 400 Bad Request: malformed Host header']
@@ -420,11 +409,11 @@ ok     identity e chunked: ['HTTP/1.1 501 Not Implemented']
 ok     espaço antes dos dois-pontos: ['HTTP/1.1 400 Bad Request: invalid header name']
 ok     nada chegou à origem: origem=0
 ok     a origem recebe um enquadramento só: pedidos à origem com os dois cabeçalhos=0
-FALHOU Content-Length junto de chunked: fecha a conexão depois de responder (RFC 9112 §6.1): respostas na mesma conexão=2, segundo pedido levado à origem=1
+ok     Content-Length junto de chunked: fecha a conexão depois de responder (RFC 9112 §6.1): respostas na mesma conexão=1, segundo pedido levado à origem=0
 ok     a borda continua de pé depois de 'transfer-encoding': pid ativo=True
-ok     10.000 variantes de Accept-Language: respostas com o próprio idioma=10000, objetos guardados=64, memória 13 -> 20 MB
+ok     10.000 variantes de Accept-Language: respostas com o próprio idioma=10000, objetos guardados=64, memória 13 -> 19 MB
 ok     a borda continua de pé depois de 'idiomas': pid ativo=True
-ok     10.000 cabeçalhos inventados: passagens diretas=10000, objetos=1, linhas em /metrics=54, memória 13 -> 19 MB, pedido limpo='borda; hit; ttl=596'
+ok     10.000 cabeçalhos inventados: passagens diretas=10000, objetos=1, linhas em /metrics=54, memória 13 -> 19 MB, pedido limpo='borda; hit; ttl=597'
 ok     a borda continua de pé depois de 'inventados': pid ativo=True
 ok     purge com token errado em laço: status={401: 2000}, objeto depois='borda; hit; ttl=599', healthz=200, purges contados=0
 ok     a borda continua de pé depois de 'token': pid ativo=True
@@ -433,6 +422,8 @@ ok     a borda continua de pé depois de 'token': pid ativo=True
 ## Conferência manual
 
 Feita em 23/12/2026, das 05:41 às 06:00, por quem não escreveu o código, no commit `fb61675`. Substitui a conferência anterior, feita no `49dc812`; entre os dois não mudou código da borda, só documentação, página e provas.
+
+**Corrigido depois desta conferência, por quem desenvolve (commits `a6b21db` a `020529b`), e ainda não conferido por outra pessoa:** os defeitos 1 a 5 abaixo e o cliente parado que congelava os outros da mesma busca. A rodada do `aceite.sh` às 06:20, no topo deste arquivo, já é com as correções e deu 17/17 de uma vez. O texto abaixo fica como estava na conferência.
 
 ### README seguido do zero
 
