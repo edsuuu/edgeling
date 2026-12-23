@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>borda: cache HTTP no seu servidor</title>
+    <meta name="description" content="Um binário Go que fica na frente do seu site: cache HTTP, purge, TLS, métricas e vários nós.">
+    <meta name="color-scheme" content="dark light">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230a0a0a'/%3E%3Cpath d='M9 1v14' stroke='%23c6f432' stroke-width='3'/%3E%3Cpath d='M1 4l7 4-7 4' stroke='%23f2f2ef' stroke-width='1.5' fill='none'/%3E%3C/svg%3E">
+    <link rel="preload" href="assets/big-shoulders-display-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+    <a class="pular" href="#conteudo">Pular para o conteúdo</a>
+    <header class="largura">
+        <nav class="topo" aria-label="Principal">
+            <a class="marca" href="./">borda</a>
+            <ul>
+                <li><a href="#instalar">Instalar</a></li>
+                <li><a href="#limites">Limites</a></li>
+                <li><a href="https://github.com/edsuuu/borda">Código</a></li>
+            </ul>
+        </nav>
+    </header>
+
+    <main id="conteudo">
+        <div class="largura abertura">
+            <div>
+                <h1>Sua CDN, no seu servidor</h1>
+                <p>A borda é um binário Go que fica na frente do seu site. Ela guarda o que a origem manda guardar, invalida na hora e divide o cache entre servidores.</p>
+                <div class="acoes">
+                    <a class="botao botao-cheio" href="#instalar">Instalar</a>
+                    <a class="botao" href="#nao-entrou">Minha página não entra no cache</a>
+                </div>
+            </div>
+
+            <figure class="percurso" id="percurso">
+                <div class="trilhos" aria-hidden="true">
+                    <div><span>cliente</span><span>borda</span><span>origem</span></div>
+                </div>
+                <ol>
+                    <li class="pedido">
+                        <div class="desenho" style="--ms:129;--depois:0" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M0 4 L42 10 L100 16 L100 84 L42 90 L0 96"/></svg></div>
+                        <div class="medida">
+                            <h3>Primeiro pedido: vai à origem e é guardado</h3>
+                            <strong>128,7 ms</strong>
+                            <code>Cache-Status: borda; fwd=miss; stored</code>
+                        </div>
+                    </li>
+                    <li class="pedido pedido-acerto">
+                        <div class="desenho acerto" style="--ms:1;--depois:129" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M0 12 L42 50 L0 88"/></svg></div>
+                        <div class="medida">
+                            <h3>O segundo pedido para na borda</h3>
+                            <strong>0,9 ms</strong>
+                            <code>Cache-Status: borda; hit; ttl=599</code>
+                        </div>
+                    </li>
+                    <li class="pedido">
+                        <div class="desenho" style="--ms:127;--depois:150" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M0 4 L42 10 L100 16 L100 84 L42 90 L0 96"/></svg></div>
+                        <div class="medida">
+                            <h3>Depois do <code>borda purge</code>: busca de novo</h3>
+                            <strong>126,8 ms</strong>
+                            <code>Cache-Status: borda; fwd=miss; stored</code>
+                        </div>
+                    </li>
+                    <li class="pedido">
+                        <div class="desenho direto" style="--ms:129;--depois:277" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M0 4 L42 10 L100 16 L100 84 L42 90 L0 96"/></svg></div>
+                        <div class="medida">
+                            <h3>Com <code>X-Api-Key</code>: passa direto, sem guardar</h3>
+                            <strong>129,1 ms</strong>
+                            <code>Cache-Status: borda; fwd=bypass; detail="header:x-api-key"</code>
+                        </div>
+                    </li>
+                </ol>
+                <figcaption>
+                    <span>Medido em uma máquina só, com uma origem de teste que espera 120 ms. Mediana de 21 pedidos pelo <code>curl</code>.</span>
+                    <button class="botao" type="button" id="repetir" hidden>Repetir</button>
+                </figcaption>
+            </figure>
+        </div>
+
+        <section class="faixa" id="instalar" aria-labelledby="t-instalar">
+            <div class="largura">
+                <h2 id="t-instalar">Do código ao primeiro acerto</h2>
+                <ol class="passos">
+                    <li><div>
+                        <p>Compile com Go 1.27.</p>
+                        <pre>git clone https://github.com/edsuuu/borda && cd borda
+go build -trimpath -o borda ./cmd/borda</pre>
+                    </div></li>
+                    <li><div>
+                        <p>Escreva <code>borda.toml</code> com o domínio e a origem.</p>
+                        <pre>[server]
+http = ":80"
+
+[cache]
+dir = "/var/cache/borda"
+
+[[site]]
+hosts = ["exemplo.com"]
+origin = "http://127.0.0.1:3000"</pre>
+                    </div></li>
+                    <li><div>
+                        <p>Confira o arquivo, suba e aponte o DNS. No Linux, <code>deploy/borda.service</code> cuida do serviço.</p>
+                        <pre>./borda check -c borda.toml
+./borda run -c borda.toml
+curl -sI -H 'Host: exemplo.com' http://127.0.0.1/ | grep Cache-Status</pre>
+                    </div></li>
+                </ol>
+                <p>HTTPS por certificado em arquivo ou Let's Encrypt: veja <a href="https://github.com/edsuuu/borda/blob/main/docs/configuracao.md">todas as opções</a>.</p>
+            </div>
+        </section>
+
+        <section id="nao-entrou" aria-labelledby="t-nao">
+            <div class="largura">
+                <h2 id="t-nao">Minha página não entra no cache</h2>
+                <p>Toda resposta sai com o cabeçalho <code>Cache-Status</code>. Peça a página duas vezes e leia o segundo.</p>
+                <table class="diagnostico">
+                    <thead><tr><th scope="col">O que você lê</th><th scope="col">O que fazer</th></tr></thead>
+                    <tbody>
+                        <tr><td><code>fwd=miss</code> sem <code>stored</code></td><td>A origem precisa mandar <code>max-age</code>, <code>s-maxage</code> ou <code>Expires</code>. Resposta com <code>Set-Cookie</code>, <code>private</code> ou <code>no-store</code> nunca é guardada.</td></tr>
+                        <tr><td><code>fwd=bypass; detail="header:..."</code></td><td>Chegou um cabeçalho que a borda não conhece. Se a resposta muda por ele, ponha em <code>forward_headers</code>; se é só rastreio de um balanceador, em <code>drop_headers</code>. A origem também pode citá-lo em <code>Vary</code>.</td></tr>
+                        <tr><td><code>fwd=bypass</code> sozinho</td><td>Método diferente de <code>GET</code> e <code>HEAD</code>, <code>GET</code> com corpo, WebSocket ou <code>Cache-Control: no-store</code> no pedido.</td></tr>
+                        <tr><td><code>hit</code> com conteúdo velho</td><td>Rode <code>borda purge --url</code>, <code>--tag</code>, <code>--prefix</code> ou <code>--all</code>.</td></tr>
+                        <tr><td>Erro 502 com origem em <code>localhost</code></td><td>Nome que resolve para rede interna é recusado. Escreva o IP (<code>127.0.0.1</code>) ou ligue <code>allow_private_origin</code>.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="faixa" id="nos" aria-labelledby="t-nos">
+            <div class="largura lado">
+                <div>
+                    <h2 id="t-nos">Três nós, um cai, ninguém vê</h2>
+                    <p>Os nós dividem o cache por hash e conversam por TLS mútuo. Um purge ou um <code>POST</code> em qualquer um vale em todos, inclusive em quem estava fora.</p>
+                    <p>Ao lado, a saída de <code>scripts/cluster-demo.sh</code>: três processos na mesma máquina, o dono do objeto morto com <code>kill -9</code> no meio de 200 pedidos.</p>
+                </div>
+                <pre aria-label="Saída do script de demonstração do cluster">30 requisições, alternando os 3 nós
+<b>origem=1</b>
+kill -9 no nó 2, dono do objeto, no meio de
+200 requisições, e mais 30 aos outros dois
+<b>5xx=0 depois da queda</b>
+purge no nó 1 com o nó 2 fora
+o nó 2 voltou com o conteúdo novo
+purge no nó 2
+<b>purge visto em 3/3</b>
+POST no nó 3
+<b>POST invalidou em 3/3</b>
+OK</pre>
+            </div>
+        </section>
+        <!-- T9: o vídeo e os prints de site/assets/ entram aqui, depois de gravados. -->
+
+        <section id="limites" aria-labelledby="t-limites">
+            <div class="largura">
+                <h2 id="t-limites">O que ela não faz</h2>
+                <ul class="limites">
+                    <li>Sem HTTP/3, compressão na borda, WAF nem limite de taxa.</li>
+                    <li>Não escolhe o servidor do visitante: isso é do seu DNS ou balanceador.</li>
+                    <li>Let's Encrypt só com um servidor. Em cluster, use certificado em arquivo.</li>
+                    <li>Sem <code>max-age</code>, <code>s-maxage</code> ou <code>Expires</code>, nada é guardado.</li>
+                    <li>Com <code>s-maxage</code>, o conteúdo vencido nunca é servido. Para <code>stale-while-revalidate</code>, use <code>max-age</code>.</li>
+                    <li>Linux em produção. Windows não é suportado.</li>
+                </ul>
+                <p><a href="https://github.com/edsuuu/borda#limites-conhecidos">Lista completa de limites</a></p>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <div class="largura">borda, licença Apache-2.0. Fonte dos títulos: Big Shoulders, <a href="assets/OFL-big-shoulders.txt">SIL OFL</a>.</div>
+    </footer>
+
+    <script>
+        const percurso = document.getElementById('percurso');
+        const repetir = document.getElementById('repetir');
+
+        if (matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+            repetir.hidden = false;
+            repetir.addEventListener('click', () => {
+                percurso.classList.add('parado');
+                void percurso.offsetWidth;
+                percurso.classList.remove('parado');
+            });
+        }
+    </script>
+</body>
+</html>
