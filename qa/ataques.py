@@ -20,6 +20,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PUBLICO, ADMIN, TOKEN = 4151, 4152, "token-de-teste"
 MEGA = b"m" * 1_000_000
+ENORME = 40 << 20
 buscas = Counter()
 falhas = []
 
@@ -29,6 +30,10 @@ class Origem(BaseHTTPRequestHandler):
 
     def do_GET(self):
         buscas[self.path] += 1
+
+        if self.path == "/enorme":
+            return self.enorme()
+
         idioma = self.headers.get("Accept-Language", "")
         corpo = MEGA if self.path.startswith("/grande/") else f"{self.path} {idioma}".encode()
 
@@ -51,6 +56,20 @@ class Origem(BaseHTTPRequestHandler):
             corpo = corpo[4096:]
 
         self.wfile.write(corpo)
+
+    def enorme(self):
+        """Sem Content-Length, a borda só descobre no meio que o corpo passa de max_object_size."""
+        self.send_response(200)
+        self.send_header("Cache-Control", "max-age=600")
+        self.send_header("Transfer-Encoding", "chunked")
+        self.end_headers()
+        time.sleep(1)  # para os dois clientes entrarem na mesma busca
+        pedaco = b"10000\r\n" + b"e" * 0x10000 + b"\r\n"
+
+        for _ in range(ENORME // 0x10000):
+            self.wfile.write(pedaco)
+
+        self.wfile.write(b"0\r\n\r\n")
 
     def do_POST(self):
         buscas["ambiguo"] += bool(self.headers.get("Transfer-Encoding") and self.headers.get("Content-Length"))
@@ -82,9 +101,9 @@ def confere(nome, passou, detalhe):
         falhas.append(nome)
 
 
-def pede(caminho, cabecalhos=None, host="site.test", conexao=None, metodo="GET", porta=PUBLICO):
+def pede(caminho, cabecalhos=None, host="site.test", conexao=None, metodo="GET", porta=PUBLICO, espera=30):
     propria = conexao is None
-    conexao = conexao or http.client.HTTPConnection("127.0.0.1", porta, timeout=30)
+    conexao = conexao or http.client.HTTPConnection("127.0.0.1", porta, timeout=espera)
     conexao.request(metodo, caminho, headers={"Host": host, **(cabecalhos or {})})
     resposta = conexao.getresponse()
     corpo = resposta.read()
@@ -164,6 +183,24 @@ def coalescencia(_):
             f"origem={buscas['/frio']}, corpos completos={completas}")
     confere("seguidores recebem antes de o líder terminar", ultimo_primeiro_byte < primeiro_fim,
             f"último primeiro byte em {ultimo_primeiro_byte:.2f}s, primeira resposta completa em {primeiro_fim:.2f}s")
+
+
+def cliente_parado(_):
+    parado = socket.create_connection(("127.0.0.1", PUBLICO))
+    parado.sendall(b"GET /enorme HTTP/1.1\r\nHost: site.test\r\n\r\n")
+    time.sleep(0.3)
+    inicio = time.monotonic()
+
+    try:
+        status, cache, corpo = pede("/enorme", espera=90)
+    except OSError as erro:
+        status, cache, corpo = 0, repr(erro), b""
+
+    tempo = time.monotonic() - inicio
+    parado.close()
+    confere("um cliente que não lê não prende os outros da mesma busca",
+            status == 200 and len(corpo) == ENORME and "collapsed" in cache and buscas["/enorme"] == 1 and tempo < 75,
+            f"status={status}, recebidos={len(corpo)} de {ENORME}, em {tempo:.0f}s, origem={buscas['/enorme']}, Cache-Status={cache!r}")
 
 
 def ssrf(_):
@@ -282,15 +319,27 @@ def disco(_):
             maior[0] = max(maior[0], total)
             time.sleep(0.005)
 
+    # Na ordem em que terminam, que não é a dos números: cada conexão anda no seu ritmo.
+    guardados = []
+
+    def um(i, conexao):
+        _, cache, corpo = pede(f"/grande/{i}", conexao=conexao)
+
+        if "stored" in cache:
+            guardados.append(i)
+
+        return len(corpo) == len(MEGA)
+
     medidor = threading.Thread(target=mede)
     medidor.start()
-    certas = sum(em_paralelo(200, lambda i, c: len(pede(f"/grande/{i}", conexao=c)[2]) == len(MEGA), trabalhadores=50))
+    certas = sum(em_paralelo(200, um, trabalhadores=50))
     parar.set()
     medidor.join()
-    recentes = sum("hit" in pede(f"/grande/{i}")[1] for i in range(199, 189, -1))
+    recentes = sum("hit" in pede(f"/grande/{i}")[1] for i in reversed(guardados[-10:]))
     confere("200 MB em cache de 50 MB com 50 buscas simultâneas", certas == 200 and maior[0] <= 50_000_000,
             f"respostas inteiras={certas}, maior tamanho visto em cache/={maior[0] / 1e6:.1f} MB")
-    confere("os mais recentes continuam em cache", recentes >= 8, f"{recentes} de 10 em hit")
+    confere("os mais recentes continuam em cache", recentes >= 8,
+            f"{recentes} dos 10 últimos guardados em hit, {len(guardados)} guardados")
 
 
 def origem_fora(_, servidor):
@@ -307,6 +356,7 @@ def origem_fora(_, servidor):
 
 PROVAS = {
     "coalescencia": coalescencia,
+    "parado": cliente_parado,
     "ssrf": ssrf,
     "host": host_com_espaco,
     "transfer-encoding": transfer_encoding,
@@ -341,6 +391,7 @@ admin_token_file = "admin.token"
 [cache]
 dir = "cache"
 max_size = "50MB"
+max_object_size = "2MB"
 
 [[site]]
 hosts = ["site.test"]
