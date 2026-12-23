@@ -76,3 +76,33 @@ O primeiro plano foi reprovado com 16 pontos. Todos procedem no essencial e fora
 ### Limite que a revisão não citou e fica registrado
 
 - Condicional do cliente não segue para a origem. Página `private` ou `no-cache` com `ETag` é sempre devolvida inteira (`200`) em vez de `304`. Custa banda, não correção. Entra na lista de primeiras tarefas.
+
+## T1: fio de ponta a ponta (22/12/2026)
+
+### Escolhas
+
+- A tabela de classes de cabeçalho mora em `internal/config/headers.go`, e não em `guard` como diz a arquitetura: `config` valida `forward_headers` e `drop_headers`, e `guard` já importa `config`.
+- `tls.mode` tem padrão `off`. `files`, `acme` e a seção `[cluster]` com pares fazem o `run` recusar a subida, em vez de atender em HTTP sem avisar. A T6 e a T7 removem a recusa.
+- Tamanhos são decimais (`1MB` = 1.000.000 bytes), a leitura mais estrita do critério 13. Padrões: `max_size = 1GB`, `max_object_size = 100MB`.
+- Chave desconhecida no `borda.toml` é erro.
+- Todo alvo em forma absoluta é recusado com `400` (critério 8), mesmo para host configurado.
+- A subida relê o índice do disco e apaga só os temporários com prefixo `borda-`: esvaziar `tmp/` inteiro apagaria arquivo alheio se `cache.dir` apontasse para o lugar errado.
+- Sem LRU até a T5: cheio, o cache para de gravar. O limite conta os corpos, não os `.meta`.
+- O log de acesso em JSON da arquitetura entrou já na T1.
+- `qa/capturar.mjs` aceita várias gravações, salva um png do último quadro de cada uma (a T9 precisa) e encurta esperas maiores que 2 s.
+- Repositório novo: os commits foram direto na `main`, como pede a tarefa, com mensagem de uma linha e sem coautor (`style-edsu`).
+
+### Caminho de vídeo
+
+Provado nesta máquina: `gravar.py` (pty), xterm.js no Chrome headless por `playwright-core` e `ffmpeg` geraram um mp4 de 6 s, com o último quadro conferido.
+
+### O que a T1 ainda não faz
+
+- **Nenhum endereço é bloqueado na conexão com a origem.** O `502` e a métrica para `ErrBlockedAddress` existem e são testados com uma busca falsa; quem produz o erro é a T4. `allow_private_origin` não tem efeito.
+- `POST`, `PUT`, `PATCH` e `DELETE` não invalidam o objeto guardado (T3).
+- `Cache-Control: no-cache` e `max-age` do cliente são ignorados, e `ignore_client_cache_control` não tem efeito (T2 e T3). `no-store` é respeitado.
+- Só `200` com `s-maxage` ou `max-age` é guardado. `Expires` e `Date` não entram na conta (T2).
+- Resposta cujo `Vary` cita um cabeçalho que não foi enviado à origem não é guardada, mas é entregue; refazer a busca é da T3.
+- Corpo sem `Content-Length` maior que `max_object_size` não é guardado, mas o `Cache-Status` já saiu com `stored` (T3).
+- `Upgrade` (WebSocket) não funciona (T3).
+- `SIGHUP` encerra o processo (T6). `redirect_http` e `admin_token_file` não têm efeito.

@@ -42,7 +42,7 @@ func New(sites []config.Site) *Guard {
 func (g *Guard) Swap(sites []config.Site) {
 	byHost := map[string]*config.Site{}
 
-	for _, site := range slices.Clone(sites) {
+	for _, site := range sites {
 		for _, host := range site.Hosts {
 			byHost[NormalizeHost(host)] = &site
 		}
