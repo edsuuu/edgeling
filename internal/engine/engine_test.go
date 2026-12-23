@@ -188,6 +188,8 @@ func slow(ctx context.Context, chunk []byte, count int, pause time.Duration, end
 
 		if end == errNever {
 			<-ctx.Done()
+			// O stop do defer pode cancelar o AfterFunc antes de ele rodar: quem lê só é solto se fechar aqui.
+			writer.CloseWithError(ctx.Err())
 
 			return
 		}
@@ -222,6 +224,9 @@ func TestEngineOriginAbortNotStored(t *testing.T) {
 		}
 
 		e.expectFetches(t, 1)
+
+		// O cliente é solto antes de o temporário sair do disco.
+		synctest.Wait()
 		e.expectEmpty(t)
 	})
 }
@@ -238,6 +243,8 @@ func TestEngineStalledOriginGivesUp(t *testing.T) {
 			t.Errorf("aborted = %v after %s", got.aborted, time.Since(started))
 		}
 
+		// O cliente é solto antes de o temporário sair do disco.
+		synctest.Wait()
 		e.expectEmpty(t)
 	})
 }

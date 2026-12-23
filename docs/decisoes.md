@@ -352,3 +352,4 @@ Correções da revisão da T8:
 - A página conferia o acerto com `curl -sI`. `HEAD` com cache frio não é guardado, então agora o comando é um `GET`.
 - O exemplo da página passou a usar `127.0.0.1:4151` e `dir = "cache"`: com a porta 80 e `/var/cache/borda`, o `run` falhava sem root. A produção ficou no README, em "Em produção".
 - A instalação à mão no README cria o usuário `borda` e o arquivo em `/etc/borda`. O `check-repo.sh` trava as duas regressões.
+- `TestEngineStalledOriginGivesUp` falhava ao acaso e derrubava o `check-repo.sh`. Eram duas corridas no teste, não no produto: o corpo falso podia sair sem fechar o pipe, e o teste olhava o disco antes de o temporário ser apagado. O corpo agora se fecha sozinho e os testes de corte esperam com `synctest.Wait()`.
