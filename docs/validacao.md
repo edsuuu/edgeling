@@ -1,6 +1,6 @@
 # borda: validação
 
-Gerado por `./scripts/aceite.sh` em 2026-12-23 06:48, no commit 701f659, go1.27.5 darwin/arm64, macOS 27.2.1.
+Gerado por `./scripts/aceite.sh` em 2026-12-23 06:48, no commit b001346, go1.27.5 darwin/arm64, macOS 27.2.1.
 
 Resultado: **17/17 passou**.
 
@@ -421,7 +421,7 @@ ok     a borda continua de pé depois de 'token': pid ativo=True
 
 ## Conferência manual
 
-Feita em 23/12/2026, das 06:28 às 06:55, por quem não escreveu o código, no commit `701f659`. Substitui a anterior, feita no `fb61675`, e confere as correções que entraram depois dela.
+Feita em 23/12/2026, das 06:28 às 06:55, por quem não escreveu o código, no commit `b001346`. Substitui a anterior, feita no `5c55dcd`, e confere as correções que entraram depois dela.
 
 ### README seguido do zero
 
