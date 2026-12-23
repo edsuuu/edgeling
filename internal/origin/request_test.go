@@ -57,7 +57,7 @@ func TestRequestBuild(t *testing.T) {
 	}
 
 	site := &config.Site{Hosts: []string{"exemplo.com"}, Origin: "http://127.0.0.1:3000"}
-	extra := []string{"Origin", "X-Requested-With", "X-Forwarded-Host", "X-Listado", "X-Ausente"}
+	extra := []string{"Origin", "X-Requested-With", "X-Forwarded-Host", "X-Original-URL", "X-Listado", "X-Ausente"}
 	out, err := origin.NewRequest(t.Context(), in, site, extra)
 
 	if err != nil {
@@ -148,13 +148,21 @@ func TestTransportNoAutoGzip(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, accept := range []string{"", "gzip"} {
+	// "ausente" é uma requisição que não passou por NewRequest: o transporte também não pode pedir gzip sozinho.
+	for _, accept := range []string{"identity", "gzip", "ausente"} {
 		in := httptest.NewRequest(http.MethodGet, "/", nil)
 		in.Header.Set("Accept-Encoding", accept)
 		out, err := origin.NewRequest(t.Context(), in, &site, nil)
 
 		if err != nil {
 			t.Fatal(err)
+		}
+
+		want := accept
+
+		if accept == "ausente" {
+			out.Header.Del("Accept-Encoding")
+			want = ""
 		}
 
 		resp, err := transport.RoundTrip(out)
@@ -170,7 +178,7 @@ func TestTransportNoAutoGzip(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if got, want := <-received, origin.NormalizeAcceptEncoding(accept); got != want {
+		if got := <-received; got != want {
 			t.Errorf("origin received Accept-Encoding %q, want %q", got, want)
 		}
 
