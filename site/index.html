@@ -150,7 +150,46 @@ POST no nó 3
 OK</pre>
             </div>
         </section>
-        <!-- T9: o vídeo e os prints de site/assets/ entram aqui, depois de gravados. -->
+        <section id="terminal" aria-labelledby="t-terminal">
+            <div class="largura">
+                <h2 id="t-terminal">Quatro cenas no terminal</h2>
+                <p>Sessões de verdade, com uma loja de teste nesta máquina: falta e acerto, purge por tag, métricas e a queda de um nó.</p>
+                <video class="gravacao" controls muted playsinline preload="none" poster="assets/falta-acerto.png" width="1040" height="640" aria-label="Gravação das quatro cenas no terminal, sem áudio">
+                    <source src="assets/demo.mp4" type="video/mp4">
+                    <a href="assets/demo.mp4">Baixar a gravação</a>
+                </video>
+                <ol class="cenas">
+                    <li>
+                        <div>
+                            <h3>Falta e acerto</h3>
+                            <p>O mesmo produto, duas vezes. A segunda resposta sai da borda, com <code>Age</code>, e a origem registra uma busca.</p>
+                        </div>
+                        <a href="assets/falta-acerto.png"><img src="assets/falta-acerto.png" width="1040" height="564" loading="lazy" alt="Terminal com dois curl do mesmo produto: o primeiro traz fwd=miss; stored, o segundo traz hit, e a origem registra uma única busca"></a>
+                    </li>
+                    <li>
+                        <div>
+                            <h3>Purge por tag</h3>
+                            <p>O preço muda na origem. A cópia antiga segue valendo até o <code>borda purge --tag</code>.</p>
+                        </div>
+                        <a href="assets/purge.png"><img src="assets/purge.png" width="1040" height="336" loading="lazy" alt="Terminal mostrando o preço antigo em cache, o purge pela tag produto-42 e o preço novo em seguida"></a>
+                    </li>
+                    <li>
+                        <div>
+                            <h3>Métricas</h3>
+                            <p>Acertos, faltas, passagens diretas, buscas na origem e disco, em texto Prometheus.</p>
+                        </div>
+                        <a href="assets/metricas.png"><img src="assets/metricas.png" width="1040" height="317" loading="lazy" alt="Terminal com a passagem direta por X-Api-Key e os contadores de /metrics"></a>
+                    </li>
+                    <li>
+                        <div>
+                            <h3>Um nó cai</h3>
+                            <p>Três nós, uma busca na origem. O dono do objeto morre, os outros respondem 200, e um purge vale nos dois.</p>
+                        </div>
+                        <a href="assets/cluster.png"><img src="assets/cluster.png" width="1040" height="469" loading="lazy" alt="Terminal com três nós: uma busca na origem, kill -9 no nó dono, respostas 200 nos outros dois e purge valendo em ambos"></a>
+                    </li>
+                </ol>
+            </div>
+        </section>
 
         <section id="limites" aria-labelledby="t-limites">
             <div class="largura">

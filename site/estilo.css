@@ -219,4 +219,16 @@ section { padding-block: var(--s6); }
 .limites { columns: 2 300px; column-gap: var(--s5); padding-left: 20px; }
 .limites li { break-inside: avoid; margin-bottom: var(--s3); }
 
+/* Gravação e prints do terminal. O fundo é o do terminal gravado, nos dois temas. */
+
+.gravacao, .cenas img { display: block; width: 100%; height: auto; background: #0a0a0a; border: 1px solid var(--linha); border-radius: var(--raio); }
+.gravacao { margin-top: var(--s4); }
+.cenas { list-style: none; margin: var(--s5) 0 0; padding: 0; }
+.cenas li { display: grid; gap: var(--s3); border-top: 1px solid var(--linha); padding-block: var(--s4); }
+.cenas li > * { min-width: 0; }
+.cenas p { margin: 0; color: var(--texto-fraco); }
+@media (min-width: 900px) {
+    .cenas li { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: var(--s5); align-items: start; }
+}
+
 footer { border-top: 1px solid var(--linha); padding-block: var(--s4); font-size: 14px; color: var(--texto-fraco); }
