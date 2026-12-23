@@ -1,4 +1,10 @@
 /edgeling
+# O que o README manda criar na pasta: configuração, token, cache e chaves do cluster.
+/edgeling.toml
+/producao.toml
+/admin.token
+/cache/
+/certs/
 qa/node_modules/
 qa/tmp/
 __pycache__/
