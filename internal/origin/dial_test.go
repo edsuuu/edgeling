@@ -11,6 +11,8 @@ import (
 	"net/netip"
 	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/edsuuu/borda/internal/config"
 )
@@ -49,6 +51,50 @@ func TestDialControlRefusesUnreadableAddress(t *testing.T) {
 	if err := dialControl(false)("tcp", "origem.test:80", nil); !errors.Is(err, ErrBlockedAddress) {
 		t.Errorf("error = %v, want ErrBlockedAddress", err)
 	}
+}
+
+// Node, Apache e uvicorn fecham a conexão parada aos 5 s. A escrita que a reaproveitasse nessa hora viraria 502.
+func TestIdleConnectionDroppedBeforeOrigin(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		server := httptest.NewTestServer(t, http.NotFoundHandler())
+		roundTripper, err := NewTransport(config.Site{})
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		transport := roundTripper.(*http.Transport)
+		dial := server.Client().Transport.(*http.Transport).DialContext
+		dials := 0
+		transport.DialContext = func(ctx context.Context, network, address string) (net.Conn, error) {
+			dials++
+
+			return dial(ctx, network, address)
+		}
+
+		for _, step := range []struct {
+			idle  time.Duration
+			dials int
+		}{{0, 1}, {time.Second, 1}, {4900 * time.Millisecond, 2}} {
+			time.Sleep(step.idle)
+
+			req, _ := http.NewRequest(http.MethodPut, server.URL, strings.NewReader("corpo"))
+			resp, err := transport.RoundTrip(req)
+
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			io.Copy(io.Discard, resp.Body)
+			resp.Body.Close()
+
+			if dials != step.dials {
+				t.Errorf("after %s idle: %d connections, want %d", step.idle, dials, step.dials)
+			}
+		}
+
+		transport.CloseIdleConnections()
+	})
 }
 
 func TestDialGuardAfterDNS(t *testing.T) {

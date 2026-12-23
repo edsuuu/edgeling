@@ -21,6 +21,12 @@ import (
 // ErrBlockedAddress é o erro de uma conexão recusada por apontar para a rede interna.
 var ErrBlockedAddress = errors.New("origin address blocked")
 
+// idleTimeout fecha a conexão parada antes da origem: Node, Apache e uvicorn fecham aos 5 s, e a escrita que saísse
+// nesse instante viraria 502, porque repeti-la sozinho poderia executá-la duas vezes.
+// ponytail: site com pouco tráfego reconecta mais vezes, e origem que feche antes de 4 s ainda pode dar 502. Se isso
+// pesar, o tempo vira opção do site.
+const idleTimeout = 4 * time.Second
+
 func NewTransport(site config.Site) (http.RoundTripper, error) {
 	dialer := &net.Dialer{
 		Timeout:   10 * time.Second,
@@ -33,7 +39,7 @@ func NewTransport(site config.Site) (http.RoundTripper, error) {
 		DisableCompression:    true,
 		ForceAttemptHTTP2:     true,
 		MaxIdleConnsPerHost:   32,
-		IdleConnTimeout:       90 * time.Second,
+		IdleConnTimeout:       idleTimeout,
 		TLSHandshakeTimeout:   10 * time.Second,
 		ResponseHeaderTimeout: 30 * time.Second,
 	}
