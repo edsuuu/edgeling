@@ -244,3 +244,43 @@ Limites que ficam:
 - Quem recarrega com `no-cache` e recebe da origem um `404` ou um `private` sem prazo não tira o objeto dos outros antes de ele vencer. Para isso existe o purge (T5).
 - Um pedido sem `Authorization` que a origem recuse por cookie ou `User-Agent` ainda marca a URL por 10 s, e apaga o objeto se ele já venceu. Custa buscas a mais, não conteúdo errado. A origem que responde diferente por esses cabeçalhos precisa declarar `Vary`.
 - Origem que feche conexão parada antes de 4 s (o Gunicorn usa 2 s) ainda pode causar `502` numa escrita. Leitura não sofre: o Go repete o pedido.
+
+## T5: purge, API de admin, LRU e recuperação (23/12/2026)
+
+Substitui as pendências da T1 sobre LRU e `admin_token_file`, a da T3 sobre purge e a da T4 sobre o aviso de origem por nome.
+
+### O que mudou nas interfaces do plano
+
+- `admin.New(registry, guard, marks, token)`. O `guard` diz quais hosts existem e `guard.Target` monta o caminho do purge com o mesmo código da chave.
+- `engine.New` adianta o relógio de `marks` até o maior carimbo do `store` e liga a métrica `borda_store_evictions_total`.
+- `store.MaxStamp` e `Store.OnEvict` são novos.
+- O registro de purge é identificado por `(Origin, Epoch, Seq)`. Quem o cria usa `Seq: marks.Stamp()`; a T7 preenche `Origin` com o nome do nó.
+
+### Escolhas
+
+- `max_size` vale para corpos, `.meta` e escritas em andamento. Sem os `.meta`, o critério 13 ("o diretório nunca passa") não se cumpria. O `purge.log` fica fora: chega a uns 15 MB com 100 mil registros.
+- O `purge.log` é aberto a cada registro, e não mantido aberto. Se um `append` falhar, o arquivo inteiro é regravado (temporário, `fsync`, `rename`), o que também grava os purges que tinham falhado.
+- Linha do diário sem `\n` no fim é de um purge que nunca respondeu `200` e é descartada. Qualquer outra linha ilegível pode ser de um que respondeu: tudo o que foi guardado até ali deixa de valer.
+- Na compactação sai o décimo mais antigo, e não a metade: o piso fica mais velho e invalida menos.
+- A marca por URL guarda o texto da chave, e não um hash: não há o que ganhar.
+- O corpo renovado por `304` leva o carimbo da chegada de quem revalidou. Com o da busca, um purge entre a leitura do objeto e a ida à origem deixaria o `304` devolver o conteúdo purgado.
+- Purge não apaga arquivo na hora: o objeto sai na primeira consulta ou pelo LRU. O conteúdo para de ser entregue já, mas continua no disco até lá.
+- `--url` e `--prefix` casam os bytes do caminho como o navegador os manda. `%c3%a9` minúsculo e `%C3%A9` são chaves diferentes, e o purge de um não alcança o outro.
+- `--tag` vale para todos os sites do arquivo.
+- Sem `admin_token_file` o purge responde `401` a todos. Arquivo configurado, mas ausente ou vazio, impede a subida e reprova o `borda check`. O token é lido na subida: trocar pede restart.
+- A resposta de um nó só é `{"applied":["local"]}`; a T7 troca por nomes de nós.
+- A recuperação só apaga arquivo com nome que o `store` gera (64 hexadecimais), e em `tmp/` só o que tem o prefixo `borda-`.
+- Depois de reiniciar, a ordem do LRU é a da resposta da origem: o último uso não é gravado.
+- O corpo do acerto é aberto com `os.Open`, sem `os.Root`. O perfil mostrou metade do processador no `openat` nível por nível; a troca levou o bench de 6.253 para 9.932 req/s na mesma máquina carregada.
+
+### Bench (critério 15)
+
+`scripts/bench.sh`, 10 KB, 50 conexões, 10 s, borda e gerador com `GOMAXPROCS=2` na mesma máquina, que estava dividida com outros times. Os números dependem da carga dela:
+
+| Carga média (8 núcleos) | req/s | p99 | Resultado |
+|---|---|---|---|
+| ~23 | 11.773 | 17 ms | passou |
+| ~31 | 7.959 | 91 ms | reprovou no p99 |
+| ~30 | 5.391 | 94 ms | reprovou no p99 |
+
+Falta a medida com a máquina livre, que a T9 faz. O gerador aceita `-clients`, `-duration`, `-rps` e `-p99`; os padrões são os do critério.

@@ -120,8 +120,8 @@ Protótipo descartável rodado no planejamento (Go 1.27.5, `GOMAXPROCS=2`, `-rac
 Regra única: **um objeto ou um voo só pode ser usado se o carimbo de início da busca for maior que toda marca que se aplica a ele.**
 
 - Carimbo: `max(relógio em ns, último + 1)`. Sempre cresce, mesmo se o relógio recuar. O maior valor conhecido é recuperado do diário e do índice na subida.
-- Marcas: por URL (hash de `host/caminho?query`, sem o esquema: vale para `http` e `https` e para todas as variantes), por tag, por prefixo (lista, varredura linear, também sem esquema) e total.
-- A marca compara com o início da busca, não com o fim. Busca iniciada antes do purge e terminada depois nasce inválida. Requisição que chega depois do purge não entra num voo anterior a ele.
+- Marcas: por URL (`host/caminho?query`, sem o esquema: vale para `http` e `https` e para todas as variantes), por tag, por prefixo (lista, varredura linear, também sem esquema) e total. Objeto purgado é apagado na primeira consulta e não é revalidado.
+- A marca compara com o início da busca, não com o fim. Busca iniciada antes do purge e terminada depois nasce inválida. Requisição que chega depois do purge não entra num voo anterior a ele; se entrou antes de os cabeçalhos mostrarem a tag, busca de novo quando eles chegam. O corpo renovado por um `304` leva o carimbo da chegada de quem revalidou, anterior à leitura do objeto.
 - Tags vêm de `Surrogate-Key` (separadas por espaço) e `Cache-Tag` (por vírgula): até 64 por objeto.
 - Diário em arquivo (`purge.log`), só acréscimo, até 100.000 registros. Ao compactar, o carimbo do registro mais novo descartado vira piso: tudo anterior ao piso é inválido. Invalida a mais, nunca a menos.
 - O purge só responde `200` depois de `fsync` do diário. Se a gravação falhar (disco cheio, permissão), a marca fica valendo em memória e a resposta é `500` com o motivo: quem chamou sabe que um reinício pode desfazer o purge.
@@ -141,11 +141,12 @@ Tudo em memória e limitado pelo número de buscas em curso. Com cluster, o nó 
 ## Armazenamento
 
 - `<dir>/objects/ab/<sha256 da chave da variante>.meta` (JSON) e `.body`. Escrita em `<dir>/tmp/` e `rename`: primeiro o corpo, depois os metadados. Objeto existe quando o `.meta` existe.
-- Acesso por `os.Root`: nenhum caminho sai do diretório.
+- Acesso por `os.Root`: nenhum caminho sai do diretório. A exceção é a leitura do corpo no acerto, por `os.Open`: o `os.Root` abre um nível por vez e levava metade do processador, e o nome é um SHA-256 calculado pela borda.
 - Sem `fsync` nos objetos: cache é descartável. O `purge.log` é a exceção (ver Purge). Na subida, `tmp/` é esvaziado, `.body` órfão é apagado e objeto cujo tamanho não bate com o `.meta` é removido.
 - Índice em memória (chave primária, nomes do `Vary`, variantes, tamanho, último acesso), reconstruído lendo os `.meta` na subida.
 - LRU exato com `container/list` e um mutex. Passou de `max_size`, sai o menos usado. Arquivo aberto por um leitor continua legível depois de removido.
-- Os bytes das escritas em andamento (`tmp/`) contam no uso. Com `Content-Length`, o espaço é reservado no início; sem ele, a cada pedaço. Sem espaço depois da expulsão, a resposta é entregue sem armazenar. O diretório nunca passa de `max_size`, com qualquer número de buscas simultâneas.
+- Os bytes das escritas em andamento (`tmp/`) e os `.meta` contam no uso. Com `Content-Length`, o espaço é reservado no início; sem ele, a cada pedaço. Sem espaço depois da expulsão, a resposta é entregue sem armazenar. Objetos e temporários nunca passam de `max_size`, com qualquer número de buscas simultâneas; o `purge.log` fica fora da conta.
+- Duas buscas da mesma variante: vale a que começou por último, mesmo que termine antes.
 - Disco cheio ou erro de escrita: a resposta é entregue sem armazenar e a métrica de erro sobe.
 
 ## Vários nós

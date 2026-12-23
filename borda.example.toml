@@ -3,7 +3,8 @@
 [server]
 http = ":80"
 # https = ":443"         # usado quando tls.mode não é "off"
-admin = "127.0.0.1:9180" # /metrics e /healthz; deixe em loopback
+admin = "127.0.0.1:9180" # /metrics, /healthz e /purge; deixe em loopback
+# admin_token_file = "/etc/borda/admin.token" # sem ele o purge fica desligado; trocar o token pede restart
 
 [cache]
 dir = "/var/cache/borda"
