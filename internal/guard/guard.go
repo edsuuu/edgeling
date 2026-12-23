@@ -2,6 +2,7 @@
 package guard
 
 import (
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -84,6 +85,8 @@ func (g *Guard) Admit(r *http.Request) Admission {
 		scheme = "https"
 	}
 
+	r.URL.RawPath = escapeUnsafe(r.RequestURI)
+
 	// RequestURI é o mesmo que o transporte escreve para a origem: chave e alvo nunca divergem.
 	admission := Admission{Site: site, Verdict: Cache, Key: scheme + "://" + host + r.URL.RequestURI()}
 
@@ -106,6 +109,24 @@ func validTarget(target string) bool {
 	unsafe := strings.ContainsFunc(target, func(char rune) bool { return char <= ' ' || char == 0x7f })
 
 	return strings.HasPrefix(path, "/") && !strings.Contains(path, `\`) && !unsafe
+}
+
+// escapeUnsafe codifica só os bytes que não podem ir crus. O Go, ao achar um deles, recodifica o caminho inteiro,
+// e "/a%2fb|c" viraria outro recurso: "/a/b%7Cc".
+func escapeUnsafe(target string) string {
+	path, _, _ := strings.Cut(target, "?")
+
+	var escaped strings.Builder
+
+	for i := range len(path) {
+		if path[i] >= 0x80 || strings.IndexByte("\"#<>^`{|}", path[i]) >= 0 {
+			fmt.Fprintf(&escaped, "%%%02X", path[i])
+		} else {
+			escaped.WriteByte(path[i])
+		}
+	}
+
+	return escaped.String()
 }
 
 func bypassReason(r *http.Request) string {
