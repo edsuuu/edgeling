@@ -107,6 +107,26 @@ Provado nesta máquina: `gravar.py` (pty), xterm.js no Chrome headless por `play
 - `Upgrade` (WebSocket) não funciona (T3).
 - `SIGHUP` encerra o processo (T6). `redirect_http` e `admin_token_file` não têm efeito.
 
+## T4: segurança (22/12/2026)
+
+### Escolhas
+
+- O bloqueio de endereço vale a partir daqui, em `internal/origin/dial.go`. Substitui a pendência de SSRF da T1.
+- Além das faixas do plano, entram `0.0.0.0/8` e `64:ff9b:1::/48` (NAT64 de uso local, que também leva um IPv4 dentro).
+- IPv4 público mapeado em IPv6 (`::ffff:8.8.8.8`) passa; só o interno é recusado.
+- `ResolveWarning` avisa quando qualquer um dos endereços do nome é interno, e também quando o nome não resolve.
+- CGI e WSGI leem `X_Forwarded_Host` como `X-Forwarded-Host`. Nome com `_` que, trocado por `-`, está na tabela nunca segue para a origem, nem em `POST`. Os outros com `_` (`X_Api_Key`) são desconhecidos comuns.
+- `\` no caminho é recusado com `400`; na query passa, porque navegador a envia crua. Espaço e byte de controle são recusados no alvo inteiro.
+- Defeito achado pelo teste: com um byte inválido no caminho (`/a%2fb|c`), o Go recodificava tudo e a origem recebia `/a/b%7Cc`, outro recurso. Agora só o byte inválido é codificado, em `guard`, antes de montar a chave.
+- `Admit` apaga os `Borda-*` da requisição. A T7 lê `Borda-Client-IP` e `Borda-Proto` antes de chamar `Admit` no listener do cluster.
+- `TestOriginRedirectNotFollowed` do plano ficou em `internal/e2e` com o nome `TestAdversarialOriginRedirectNotFollowed`, para entrar no filtro da prova.
+
+### Limites
+
+- `X-Real-IP`, `True-Client-IP` e parecidos são desconhecidos: seguem para a origem com o valor do cliente, sem cache. Origem atrás da borda deve confiar só em `X-Forwarded-For`.
+- `X-HTTP-Method-Override` é retirado também em `POST`. A tabela da arquitetura fala só de `GET` e `HEAD`; a T3 decide ao trocar o bypass por `ReverseProxy`.
+- O aviso de origem por nome ainda não aparece na subida nem no `borda check`: a T5 liga.
+
 ## T2: política RFC 9111 (22/12/2026)
 
 ### O que mudou nas interfaces do plano

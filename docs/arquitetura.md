@@ -67,7 +67,7 @@ Cada cabeçalho do cliente cai em uma classe. A tabela mora em `guard`; `origin.
 | Chaveados | `Origin`, os de `forward_headers` do site, os citados no `Vary` já conhecido da URL | sim | sim |
 | Do cache | `Cache-Control`, `Pragma`, `If-*`, `Range` | não: o cache resolve (Range sem objeto passa direto) | não |
 | Descartáveis | `Sec-*` fora `Sec-Fetch-*`, `DNT`, `Priority`, `Upgrade-Insecure-Requests`, os de `drop_headers` do site | não, salvo quando citados no `Vary` | só quando citados no `Vary` |
-| Nunca seguem | `X-Forwarded-*`, `Forwarded`, `X-Original-URL`, `X-Rewrite-URL`, `X-HTTP-Method-Override`, `X-HTTP-Method`, `X-Method-Override`, hop-by-hop, `Borda-*` | não; a borda escreve `Host`, `Via`, `X-Forwarded-For`, `X-Forwarded-Proto` e `X-Forwarded-Host` | pelo valor que a borda escreveu |
+| Nunca seguem | `X-Forwarded-*`, `Forwarded`, `X-Original-URL`, `X-Rewrite-URL`, `X-HTTP-Method-Override`, `X-HTTP-Method`, `X-Method-Override`, hop-by-hop, `Borda-*`, e nome com `_` que imita um da tabela (`X_Forwarded_Host`) | não; a borda escreve `Host`, `Via`, `X-Forwarded-For`, `X-Forwarded-Proto` e `X-Forwarded-Host` | pelo valor que a borda escreveu |
 | Desconhecidos | qualquer outro: `X-Api-Key`, `X-Requested-With`, `X-Inertia`, `RSC`… | sim | ver passagem direta |
 
 **Passagem direta.** Requisição com cabeçalho desconhecido que o `Vary` conhecido da URL não cobre não é respondida do cache e não entra em voo. Vai sozinha para a origem com os cabeçalhos desconhecidos junto, e a resposta vai só para esse cliente. Ela só é armazenada se for armazenável e o `Vary` dela citar todos os desconhecidos enviados, que então passam a ser chaveados. Assim `GET /api/pedidos` com `X-Api-Key` chega inteiro à origem e nunca vira objeto, e a primeira requisição com `X-Inertia: true` já grava a variante certa. O operador vê o motivo em `Cache-Status` e no log de acesso. Para dar cache a um cabeçalho que a origem não declara no `Vary`, ele entra em `forward_headers` (passa a ser chaveado). Para um cabeçalho que um balanceador na frente injeta em toda requisição (um id de rastreio), `drop_headers`.
@@ -185,7 +185,7 @@ Tudo em memória e limitado pelo número de buscas em curso. Com cluster, o nó 
 
 ### Envenenamento de cache
 
-1. **Chave:** esquema, host validado, caminho e query com os mesmos bytes enviados à origem. Nenhuma normalização de caminho.
+1. **Chave:** esquema, host validado, caminho e query com os mesmos bytes enviados à origem. Nenhuma normalização de caminho: só o byte que não pode ir cru (`|`, `"`, acento) é codificado, igual na chave e no envio. `\` no caminho, espaço e byte de controle são recusados com `400`.
 2. **Cabeçalhos para a origem:** pela tabela de "Cabeçalhos da requisição" e suas duas regras. Os de troca de URL, de método e `X-Forwarded-*` do cliente nunca seguem. Cabeçalho desconhecido segue, mas a resposta só é compartilhada se ele estiver na chave. `Origin` está sempre na chave. Para a classe base (`Cookie`, `User-Agent`, `Accept`, `Accept-Language`, `Referer`, `Sec-Fetch-*`) a borda não protege sozinha: origem que varia a resposta por eles sem declarar `Vary` pode ter o cache envenenado, e o README diz isso.
 3. **Corpo em `GET`/`HEAD`:** bypass.
 4. **Sessão:** resposta com `Set-Cookie` nunca é armazenada; nada é armazenado sem frescor explícito; `Authorization` segue o §3.5.
@@ -199,7 +199,7 @@ Tudo em memória e limitado pelo número de buscas em curso. Com cluster, o nó 
 ### SSRF
 
 1. Origem só vem do arquivo de configuração. Não existe função que busque URL informada pelo cliente.
-2. `Dialer.Control` recusa loopback, privados (10/8, 172.16/12, 192.168/16, fc00::/7), link-local (169.254/16, fe80::/10), CGNAT (100.64/10), não especificado, multicast, 192.0.0.0/24, 198.18.0.0/15, 240.0.0.0/4, 64:ff9b::/96 e IPv4 mapeado em IPv6. Origem escrita como IP literal na configuração é intenção explícita e passa. Origem por nome só alcança essas faixas com `allow_private_origin = true`. Como `origin = "http://localhost:3000"` é nome e daria `502` só no primeiro uso, `borda check` e a subida resolvem o nome uma vez e avisam, citando `allow_private_origin`, quando ele cai numa faixa bloqueada. É aviso, não proteção: quem bloqueia continua sendo o `Control`.
+2. `Dialer.Control` recusa loopback, privados (10/8, 172.16/12, 192.168/16, fc00::/7), link-local (169.254/16, fe80::/10), CGNAT (100.64/10), não especificado (0/8 e ::), multicast, 192.0.0.0/24, 198.18.0.0/15, 240.0.0.0/4, 64:ff9b::/96, 64:ff9b:1::/48 e IPv4 mapeado em IPv6. Origem escrita como IP literal na configuração é intenção explícita e passa. Origem por nome só alcança essas faixas com `allow_private_origin = true`. Como `origin = "http://localhost:3000"` é nome e daria `502` só no primeiro uso, `borda check` e a subida resolvem o nome uma vez e avisam, citando `allow_private_origin`, quando ele cai numa faixa bloqueada. É aviso, não proteção: quem bloqueia continua sendo o `Control`.
 3. Redirect da origem é repassado ao cliente, nunca seguido.
 4. Invalidação por `Location` e `Content-Location` só calcula chave; não busca.
 5. Encaminhamento só para nós da lista, por mTLS.

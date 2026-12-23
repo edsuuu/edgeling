@@ -19,3 +19,4 @@ origin = "http://127.0.0.1:3000"
 # origin_ca_file = "/etc/borda/origem.pem"  # CA própria, para origem em https
 # forward_headers = ["X-Requested-With"]    # seguem para a origem e entram na chave do cache
 # drop_headers = ["X-Amzn-Trace-Id"]        # removidos antes de chegar à origem
+# allow_private_origin = true               # origem por nome que resolve para rede interna, como localhost; IP escrito em origin não precisa
