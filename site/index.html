@@ -134,19 +134,24 @@ origin = "http://127.0.0.1:3000"</pre>
                 <div>
                     <h2 id="t-nos">Três nós, um cai, ninguém vê</h2>
                     <p>Os nós dividem o cache por hash e conversam por TLS mútuo. Um purge ou um <code>POST</code> em qualquer um vale em todos, inclusive em quem estava fora.</p>
-                    <p>Ao lado, a saída de <code>scripts/cluster-demo.sh</code>: três processos na mesma máquina, o dono do objeto morto com <code>kill -9</code> no meio de 200 pedidos.</p>
+                    <p>A saída inteira de <code>scripts/cluster-demo.sh</code>: três processos na mesma máquina, o dono do objeto morto com <code>kill -9</code> no meio de 200 pedidos.</p>
                 </div>
-                <pre aria-label="Saída do script de demonstração do cluster">30 requisições, alternando os 3 nós
+                <pre aria-label="Saída do script de demonstração do cluster">compilando a borda...
+30 requisições, alternando os 3 nós
 <b>origem=1</b>
-kill -9 no nó 2, dono do objeto, no meio de
-200 requisições, e mais 30 aos outros dois
+kill -9 no nó 2, dono do objeto, no meio de 200 requisições, e mais 30 aos outros dois
 <b>5xx=0 depois da queda</b>
 purge no nó 1 com o nó 2 fora
+{"applied":["127.0.0.1:4153","127.0.0.1:4159"],"pending":["127.0.0.1:4156"]}
 o nó 2 voltou com o conteúdo novo
 purge no nó 2
+{"applied":["127.0.0.1:4156","127.0.0.1:4153","127.0.0.1:4159"]}
 <b>purge visto em 3/3</b>
 POST no nó 3
 <b>POST invalidou em 3/3</b>
+{"applied":["127.0.0.1:4156","127.0.0.1:4153","127.0.0.1:4159"]}
+kill -9 no nó 2, POST no nó 1, kill -9 no nó 1, e o nó 2 volta só com o nó 3 de pé
+<b>POST perdido pelo nó 2 chegou a ele pelo nó 3</b>
 OK</pre>
             </div>
         </section>
