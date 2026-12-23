@@ -157,7 +157,7 @@ criterio 17 "O resto passa direto" '`go test -race` em `internal/e2e`' ''
 
 echo "ataques manuais..."
 attacks=ok
-fora host transfer-encoding idiomas inventados token >"$WORK/ataques.log" 2>&1 || attacks=falhou
+fora parado host transfer-encoding idiomas inventados token >"$WORK/ataques.log" 2>&1 || attacks=falhou
 grep -E '^FALHOU' "$WORK/ataques.log" || true
 
 summary="$passed/17 passou"
@@ -176,7 +176,7 @@ fi
     cat "$WORK/tabela.md"
     printf '\n## Evidência por critério\n'
     cat "$WORK/corpo.md"
-    printf '\n## Ataques manuais: %s\n\nComando: `python3 qa/ataques.py borda host transfer-encoding idiomas inventados token`.\n\n```\n' "$attacks"
+    printf '\n## Ataques manuais: %s\n\nComando: `python3 qa/ataques.py borda parado host transfer-encoding idiomas inventados token`.\n\n```\n' "$attacks"
     clean "$WORK/ataques.log"
     printf '```\n'
     [[ ! -s $WORK/manual.md ]] || { printf '\n'; cat "$WORK/manual.md"; }

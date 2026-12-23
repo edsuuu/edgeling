@@ -7,9 +7,14 @@ port_in_use() {
     (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null
 }
 
+# Espera até 30 s: outra prova que esteja terminando ainda segura a porta por um instante.
 require_free_port() {
-    local port
+    local port attempt
     for port in "$@"; do
+        for attempt in $(seq 60); do
+            port_in_use "$port" || continue 2
+            sleep 0.5
+        done
         if port_in_use "$port"; then
             echo "porta $port já está em uso" >&2
             exit 1
