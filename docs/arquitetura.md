@@ -295,21 +295,10 @@ Log de acesso em JSON por `log/slog` na saída padrão. Na passagem direta, o ca
 
 ## Página (`site/`)
 
-Único lugar com tela. HTML e CSS sem build, sem fonte nem script de terceiros.
+Único lugar com tela. HTML e CSS sem build, sem recurso externo. Os tokens estão no topo de `site/estilo.css` e a demo dos componentes em `docs/design/design-system.html`.
 
-Prints e vídeo saem sem gravar a tela. A sessão real do terminal é gravada em arquivo (`qa/gravar.py`, pty da biblioteca padrão do Python, saída com tempos), reproduzida quadro a quadro numa página local com xterm.js e fotografada pelo Google Chrome já instalado, em modo headless, por `playwright-core` (dependências travadas em `qa/package.json`). O `ffmpeg` do sistema junta os quadros em mp4. Roda sob `vez tela 1`. VHS, ttyd e `ffmpeg -f avfoundation` ficam de fora: os dois primeiros não estão instalados e o último grava a tela inteira do dono.
+A primeira dobra desenha o caminho do pedido: três trilhos (cliente, borda, origem) e o tempo correndo para baixo, com quatro pedidos medidos por `docs/evidencias/design/medir.sh` (falta, acerto, falta depois do purge e passagem direta). O movimento revela cada traço de cima para baixo, na proporção do tempo medido; com `prefers-reduced-motion` ou sem JavaScript tudo continua legível.
 
-Direção: sala de máquinas. Fundo escuro, texto claro, uma linha âmbar que representa a borda entre cliente e origem. Dado em fonte monoespaçada, explicação em sans do sistema. O destaque da página é o terminal real mostrando falta, acerto e purge.
+Preto neutro e verde-limão, com tema claro por `prefers-color-scheme`. Títulos em Big Shoulders (SIL OFL, WOFF2 em `site/assets/`), texto em fonte do sistema, dado em monoespaçada.
 
-| Token | Escuro | Claro (`prefers-color-scheme: light`) |
-|---|---|---|
-| `--fundo` | `#0e1116` | `#fbfaf7` |
-| `--superficie` | `#161b22` | `#f1eee8` |
-| `--linha` | `#2a313c` | `#d9d4c9` |
-| `--texto` | `#e6edf3` | `#1a1d21` |
-| `--texto-fraco` | `#9aa7b4` | `#55606b` |
-| `--destaque` | `#f2a33a` | `#8f5400` |
-| `--acerto` | `#3fb950` | `#156c2e` |
-| `--falta` | `#f0883e` | `#a04808` |
-
-Tipografia: `system-ui` para texto, `ui-monospace, "SF Mono", Menlo` para dado. Escala 14, 16, 20, 28, 44 px. Espaço em múltiplos de 4 px. Raio 6 px. Coluna de 72 caracteres. Contraste AA em todos os pares texto e fundo, foco visível, navegação por teclado, vídeo com controles e sem autoplay, animação desligada em `prefers-reduced-motion`.
+Prints e vídeo saem sem gravar a tela. A sessão real do terminal é gravada em arquivo (`qa/gravar.py`, pty da biblioteca padrão do Python, saída com tempos), reproduzida quadro a quadro numa página local com xterm.js e fotografada pelo Google Chrome já instalado, em modo headless, por `playwright-core` (dependências travadas em `qa/package.json`). O `ffmpeg` do sistema junta os quadros em mp4. Roda sob `vez tela 1`.

@@ -333,3 +333,16 @@ Substitui a recusa de `[cluster]` da T1 e a resposta `{"applied":["local"]}` da 
 
 - Nós em máquinas ou redes diferentes, Linux, IPv6 entre nós, queda de energia e partição reais (a partição foi simulada marcando o nó como fora).
 - Desempenho com encaminhamento.
+
+## T8: repositório e página (23/12/2026)
+
+- A direção "sala de máquinas, linha âmbar, sans do sistema" da arquitetura foi trocada pelo pedido do dono: preto neutro, verde-limão, fonte de título própria e o caminho do pedido na primeira dobra. A seção "Página" da arquitetura foi reescrita.
+- Fonte: Big Shoulders 800 (SIL OFL), um WOFF2 de 14 KB tirado do pacote npm `@fontsource/big-shoulders-display` 5.3.1, com a licença ao lado.
+- Os números da primeira dobra são medidos por `docs/evidencias/design/medir.sh` (saída em `medicao.txt`), com origem que espera 120 ms. Os traços não estão em escala exata de tempo: o acerto de 0,9 ms teria menos de um pixel. A proporção vale para a duração do movimento, com o acerto alongado para ser visível.
+- A página ainda não referencia vídeo nem prints: eles são da T9 e um `src` para arquivo inexistente quebraria a página. O lugar está marcado com um comentário em `site/index.html`, depois da seção do cluster.
+- Não há release publicada, então a página e o README ensinam a compilar; o `install.sh` é citado para quando houver.
+- O exemplo do README usa as portas 4150 a 4152 em `127.0.0.1`, para ter sido executado como está escrito.
+- `design-system.html` ficou em `docs/design/`, fora do que o Pages publica.
+- Relato de segurança e de conduta pelo relato privado do GitHub, para não pôr e-mail no repositório.
+- `check-repo.sh` olha os arquivos versionados e os ainda não adicionados; endereços em domínios reservados (`.test`, `example.com`) não contam como e-mail.
+- Não testado: os três workflows no GitHub (só a sintaxe YAML foi lida), o job `install-smoke` e o `deploy-pages`.
