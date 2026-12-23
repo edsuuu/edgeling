@@ -14,6 +14,10 @@ const usage = `uso:
   borda check -c borda.toml   valida a configuração
   borda purge -c borda.toml --url U | --tag T | --prefix P | --all
                               invalida o cache do serviço que está no ar
+  borda cluster init [-dir D]
+                              cria a autoridade que assina os nós do cluster
+  borda cluster cert [-dir D] --host H
+                              emite o certificado do nó H (IP ou nome, sem porta)
   borda version               mostra a versão`
 
 func main() {
@@ -35,6 +39,8 @@ func dispatch(args []string) error {
 		return check(args[1:])
 	case "purge":
 		return purgeCommand(args[1:])
+	case "cluster":
+		return clusterCommand(args[1:])
 	case "version":
 		fmt.Println("borda", version)
 

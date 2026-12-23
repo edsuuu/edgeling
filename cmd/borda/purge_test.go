@@ -90,13 +90,13 @@ func TestPurgeCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	public, handler, _, err := wire(path, cfg)
+	live, err := wire(path, cfg)
 
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	administration.Config.Handler = handler
+	administration.Config.Handler = live.admin
 	administration.Start()
 	t.Cleanup(administration.Close)
 
@@ -109,9 +109,9 @@ func TestPurgeCommand(t *testing.T) {
 		return recorder.Header().Get("Cache-Status")
 	}
 
-	ask(public)
+	ask(live.public)
 
-	if got := ask(public); !strings.HasPrefix(got, "borda; hit") {
+	if got := ask(live.public); !strings.HasPrefix(got, "borda; hit") {
 		t.Fatalf("before: %q", got)
 	}
 
@@ -122,13 +122,13 @@ func TestPurgeCommand(t *testing.T) {
 	}
 
 	// O 200 quer dizer gravado: outra subida no mesmo diretório não volta atrás.
-	restarted, _, _, err := wire(path, cfg)
+	restarted, err := wire(path, cfg)
 
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if got := ask(restarted); got != "borda; fwd=miss; stored" {
+	if got := ask(restarted.public); got != "borda; fwd=miss; stored" {
 		t.Errorf("after restart: %q", got)
 	}
 

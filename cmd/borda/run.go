@@ -9,10 +9,13 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"reflect"
+	"sync"
 	"sync/atomic"
 	"syscall"
 
 	"github.com/edsuuu/borda/internal/admin"
+	"github.com/edsuuu/borda/internal/cluster"
 	"github.com/edsuuu/borda/internal/config"
 	"github.com/edsuuu/borda/internal/engine"
 	"github.com/edsuuu/borda/internal/guard"
@@ -38,7 +41,7 @@ func run(args []string) error {
 
 	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)))
 
-	public, administration, reload, err := wire(path, cfg)
+	live, err := wire(path, cfg)
 
 	if err != nil {
 		return err
@@ -47,7 +50,17 @@ func run(args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	return serve.Run(ctx, hangup, cfg, public, administration, nil, reload)
+	if live.cluster == nil {
+		return serve.Run(ctx, hangup, cfg, live.public, live.admin, nil, live.reload)
+	}
+
+	var polling sync.WaitGroup
+
+	polling.Go(func() { live.cluster.Run(ctx) })
+	defer polling.Wait()
+	defer stop()
+
+	return serve.Run(ctx, hangup, cfg, live.public, live.admin, live.cluster.Server(), live.reload)
 }
 
 // load lê o -c do subcomando e o arquivo que ele aponta.
@@ -83,30 +96,37 @@ func newTransports(sites []config.Site) (map[string]http.RoundTripper, error) {
 	return transports, nil
 }
 
-// wire liga as peças e devolve a recarga, que troca sites e origens sem tocar em porta, cache ou modo de TLS.
-func wire(path string, cfg *config.Config) (public, administration http.Handler, reload serve.ReloadFunc, err error) {
+// service são as peças ligadas. reload troca sites e origens sem tocar em porta, cache, cluster ou modo de TLS.
+type service struct {
+	public  http.Handler
+	admin   http.Handler
+	cluster *cluster.Cluster // nil com um nó só
+	reload  serve.ReloadFunc
+}
+
+func wire(path string, cfg *config.Config) (*service, error) {
 	objects, err := store.Open(cfg.Cache.Dir, int64(cfg.Cache.MaxSize))
 
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, err
 	}
 
 	marks, err := purge.Open(cfg.Cache.Dir)
 
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, err
 	}
 
 	token, err := adminToken(cfg.Server.AdminTokenFile)
 
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, err
 	}
 
 	transports, err := newTransports(cfg.Sites)
 
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, err
 	}
 
 	warnOrigins(cfg.Sites)
@@ -127,15 +147,15 @@ func wire(path string, cfg *config.Config) (public, administration http.Handler,
 	})
 	handler.MaxObjectSize = int64(cfg.Cache.MaxObjectSize)
 
-	reload = func() (*config.Config, func(), error) {
+	reload := func() (*config.Config, func(), error) {
 		next, err := config.Load(path)
 
 		if err != nil {
 			return nil, nil, err
 		}
 
-		if next.Server != cfg.Server || next.Cache != cfg.Cache || next.TLS != cfg.TLS {
-			return nil, nil, errors.New("[server], [cache] e [tls] não mudam na recarga; reinicie o serviço")
+		if next.Server != cfg.Server || next.Cache != cfg.Cache || next.TLS != cfg.TLS || !reflect.DeepEqual(next.Cluster, cfg.Cluster) {
+			return nil, nil, errors.New("[server], [cache], [tls] e [cluster] não mudam na recarga; reinicie o serviço")
 		}
 
 		transports, err := newTransports(next.Sites)
@@ -158,7 +178,19 @@ func wire(path string, cfg *config.Config) (public, administration http.Handler,
 		}, nil
 	}
 
-	return handler, admin.New(registry, admission, marks, token), reload, nil
+	if len(cfg.Cluster.Peers) == 0 {
+		return &service{public: handler, admin: admin.New(registry, admission, marks, token, "local", nil), reload: reload}, nil
+	}
+
+	nodes, err := cluster.New(cfg.Cluster, cfg.Cache.Dir, marks, handler, registry)
+
+	if err != nil {
+		return nil, err
+	}
+
+	administration := admin.New(registry, admission, marks, token, cfg.Cluster.Self, nodes.Broadcast)
+
+	return &service{public: handler, admin: administration, cluster: nodes, reload: reload}, nil
 }
 
 func warnOrigins(sites []config.Site) {

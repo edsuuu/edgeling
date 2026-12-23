@@ -7,6 +7,7 @@ import (
 	"net/netip"
 	"time"
 
+	"github.com/edsuuu/borda/internal/cluster"
 	"github.com/edsuuu/borda/internal/config"
 	"github.com/edsuuu/borda/internal/origin"
 	"github.com/edsuuu/borda/internal/serve"
@@ -29,6 +30,10 @@ func check(args []string) error {
 	}
 
 	if err := serve.Check(cfg); err != nil {
+		return err
+	}
+
+	if err := cluster.Check(cfg.Cluster); err != nil {
 		return err
 	}
 

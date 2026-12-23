@@ -43,10 +43,6 @@ func loadHosts(cfg *config.Config) (map[string]host, error) {
 		return nil, errors.New("tls.mode acme só funciona em nó único; com [cluster], use files")
 	}
 
-	if len(cfg.Cluster.Peers) > 0 {
-		return nil, errors.New("[cluster] ainda não funciona nesta versão; remova a seção")
-	}
-
 	hosts := map[string]host{}
 
 	for _, site := range cfg.Sites {

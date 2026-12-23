@@ -17,10 +17,12 @@ import (
 const maxBody = 32 << 10
 
 type purger struct {
-	guard  *guard.Guard
-	marks  *purge.Marks
-	token  string
-	purges *metrics.Counter
+	guard     *guard.Guard
+	marks     *purge.Marks
+	token     string
+	node      string
+	broadcast Broadcast
+	purges    *metrics.Counter
 }
 
 // purgeRequest tem exatamente um campo preenchido.
@@ -64,6 +66,20 @@ func (p *purger) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		slog.Info("purge", "kind", record.Kind, "value", record.Value)
 	}
 
+	answer := map[string]any{"applied": []string{p.node}}
+	status = http.StatusOK
+
+	// Mesmo sem ter gravado aqui: o conteúdo deixa de sair em todos agora.
+	if p.broadcast != nil {
+		others, pending := p.broadcast(record)
+		answer["applied"] = append([]string{p.node}, others...)
+
+		if len(pending) > 0 {
+			answer["pending"] = pending
+			status = http.StatusAccepted
+		}
+	}
+
 	if err != nil {
 		slog.Error("purge não gravado", "kind", record.Kind, "value", record.Value, "error", err)
 		reply(w, http.StatusInternalServerError, map[string]any{
@@ -73,7 +89,7 @@ func (p *purger) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	reply(w, http.StatusOK, map[string]any{"applied": []string{"local"}})
+	reply(w, status, answer)
 }
 
 // authorized compara os resumos: o tempo não revela o token nem o tamanho dele. Sem token configurado, ninguém passa.
@@ -98,7 +114,7 @@ func (p *purger) record(request purgeRequest) (record purge.Record, status int, 
 		return record, http.StatusBadRequest, "informe só um de url, tag, prefix ou all"
 	}
 
-	record = purge.Record{Epoch: p.marks.Epoch(), Seq: p.marks.Stamp()}
+	record = purge.Record{Origin: p.node, Epoch: p.marks.Epoch(), Seq: p.marks.Stamp()}
 
 	switch {
 	case request.All:

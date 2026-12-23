@@ -118,7 +118,7 @@ var hello = http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { io.W
 func serveTest(t *testing.T, cfg *config.Config, public http.Handler, reload ReloadFunc) (*running, context.CancelFunc, <-chan error) {
 	t.Helper()
 
-	server, err := start(cfg, public, http.NotFoundHandler())
+	server, err := start(cfg, public, http.NotFoundHandler(), nil)
 
 	if err != nil {
 		t.Fatal(err)

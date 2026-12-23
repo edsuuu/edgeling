@@ -29,9 +29,9 @@ type running struct {
 
 // Run atende até o contexto encerrar e recarrega a cada sinal em hangup. Quem chama registra o SIGHUP antes
 // de qualquer preparo demorado, para o sinal que chega na subida virar recarga em vez de matar o processo.
-// O listener do cluster é da T7.
-func Run(ctx context.Context, hangup <-chan os.Signal, cfg *config.Config, public, admin, _ http.Handler, reload ReloadFunc) error {
-	server, err := start(cfg, public, admin)
+// peers é o servidor do cluster, pronto menos a porta; nil com um nó só.
+func Run(ctx context.Context, hangup <-chan os.Signal, cfg *config.Config, public, admin http.Handler, peers *http.Server, reload ReloadFunc) error {
+	server, err := start(cfg, public, admin, peers)
 
 	if err != nil {
 		return err
@@ -40,7 +40,7 @@ func Run(ctx context.Context, hangup <-chan os.Signal, cfg *config.Config, publi
 	return server.wait(ctx, hangup, reload)
 }
 
-func start(cfg *config.Config, public, admin http.Handler) (*running, error) {
+func start(cfg *config.Config, public, admin http.Handler, peers *http.Server) (*running, error) {
 	secure, err := newSecure(cfg)
 
 	if err != nil {
@@ -51,7 +51,13 @@ func start(cfg *config.Config, public, admin http.Handler) (*running, error) {
 		secure:    secure,
 		plain:     public,
 		addresses: map[string]string{},
-		failed:    make(chan error, 3),
+		failed:    make(chan error, 4),
+	}
+
+	if peers != nil {
+		if _, err := server.open("cluster", peers.Addr, peers); err != nil {
+			return nil, err
+		}
 	}
 
 	if cfg.TLS.Mode != "off" {
@@ -86,12 +92,6 @@ func start(cfg *config.Config, public, admin http.Handler) (*running, error) {
 
 // listen abre a porta e atende em segundo plano; com secure, em TLS e HTTP/2.
 func (r *running) listen(name, address string, handler http.Handler, secure *secure) (string, error) {
-	listener, err := net.Listen("tcp", address)
-
-	if err != nil {
-		return "", fmt.Errorf("listener %s: %w", name, err)
-	}
-
 	server := &http.Server{
 		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
@@ -103,12 +103,23 @@ func (r *running) listen(name, address string, handler http.Handler, secure *sec
 		server.TLSConfig = secure.tlsConfig()
 	}
 
+	return r.open(name, address, server)
+}
+
+// open atende em TLS quando server tem TLSConfig.
+func (r *running) open(name, address string, server *http.Server) (string, error) {
+	listener, err := net.Listen("tcp", address)
+
+	if err != nil {
+		return "", fmt.Errorf("listener %s: %w", name, err)
+	}
+
 	r.servers = append(r.servers, server)
 	r.addresses[name] = listener.Addr().String()
 	slog.Info("ouvindo", "listener", name, "address", r.addresses[name])
 
 	go func() {
-		if secure != nil {
+		if server.TLSConfig != nil {
 			r.failed <- server.ServeTLS(listener, "", "")
 
 			return

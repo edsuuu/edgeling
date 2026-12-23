@@ -11,15 +11,21 @@ import (
 	"github.com/edsuuu/borda/internal/purge"
 )
 
-// New monta as rotas. token vazio deixa o purge recusando todos.
-func New(registry *metrics.Registry, g *guard.Guard, marks *purge.Marks, token string) http.Handler {
+// Broadcast leva o purge aos outros nós: quem confirmou e quem ficou devendo.
+type Broadcast func(purge.Record) (applied, pending []string)
+
+// New monta as rotas. node é o nome deste nó; broadcast é nil quando ele está sozinho. token vazio deixa o purge
+// recusando todos.
+func New(registry *metrics.Registry, g *guard.Guard, marks *purge.Marks, token, node string, broadcast Broadcast) http.Handler {
 	mux := http.NewServeMux()
 
 	mux.Handle("POST /purge", &purger{
-		guard:  g,
-		marks:  marks,
-		token:  token,
-		purges: registry.Counter("borda_purges_total", "Purges aplicados, por tipo.", "kind"),
+		guard:     g,
+		marks:     marks,
+		token:     token,
+		node:      node,
+		broadcast: broadcast,
+		purges:    registry.Counter("borda_purges_total", "Purges pedidos a este nó, por tipo.", "kind"),
 	})
 
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {

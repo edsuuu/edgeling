@@ -26,7 +26,7 @@ func api(t *testing.T) (http.Handler, *purge.Marks, string) {
 
 	sites := []config.Site{{Hosts: []string{"site.test", "::1"}}}
 
-	return New(metrics.New(), guard.New(sites), marks, "segredo"), marks, dir
+	return New(metrics.New(), guard.New(sites), marks, "segredo", "local", nil), marks, dir
 }
 
 func post(handler http.Handler, body string) (int, string) {

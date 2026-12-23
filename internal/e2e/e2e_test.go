@@ -90,7 +90,7 @@ func startSite(t *testing.T, site config.Site, handler http.HandlerFunc, fetch e
 
 	return edge{
 		url: server.URL, client: client, engine: front, guard: admission, marks: marks, registry: registry, fetches: fetches,
-		admin: admin.New(registry, admission, marks, purgeToken),
+		admin: admin.New(registry, admission, marks, purgeToken, "local", nil),
 	}
 }
 

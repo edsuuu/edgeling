@@ -126,7 +126,7 @@ func TestPurgeAuth(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/purge", strings.NewReader(`{"all": true}`))
 	req.Header.Set("Authorization", "Bearer ")
 	recorder := httptest.NewRecorder()
-	admin.New(e.registry, e.guard, e.marks, "").ServeHTTP(recorder, req)
+	admin.New(e.registry, e.guard, e.marks, "", "local", nil).ServeHTTP(recorder, req)
 
 	if recorder.Code != http.StatusUnauthorized {
 		t.Errorf("no token configured: status = %d", recorder.Code)
