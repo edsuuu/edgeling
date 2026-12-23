@@ -4,7 +4,7 @@
 <title>borda: gravação do terminal</title>
 <link rel="stylesheet" href="node_modules/@xterm/xterm/css/xterm.css">
 <style>
-    body { margin: 0; height: 100vh; display: grid; place-items: center; background: #0e1116; }
+    body { margin: 0; height: 100vh; display: grid; place-items: center; background: #0a0a0a; }
 </style>
 <div id="terminal"></div>
 <script src="node_modules/@xterm/xterm/lib/xterm.js"></script>
@@ -18,9 +18,17 @@
             rows,
             fontSize: 16,
             fontFamily: 'Menlo, ui-monospace, monospace',
-            theme: { background: '#0e1116', foreground: '#e6edf3', yellow: '#f2a33a' },
+            // As cores são os tokens de site/estilo.css.
+            theme: { background: '#0a0a0a', foreground: '#f2f2ef', green: '#c6f432', yellow: '#c6f432' },
         });
         terminal.open(document.getElementById('terminal'));
+    };
+
+    // Altura até a última linha escrita, com a margem de cima repetida embaixo, para o print não sobrar vazio.
+    window.alturaUsada = () => {
+        const tela = document.querySelector('.xterm-screen').getBoundingClientRect();
+
+        return Math.ceil(2 * tela.top + terminal.buffer.active.cursorY * tela.height / terminal.rows);
     };
 
     window.escrever = (data) => new Promise((done) => terminal.write(data, done));

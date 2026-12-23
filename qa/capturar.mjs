@@ -1,6 +1,6 @@
 // Reproduz gravações asciicast no Chrome headless e junta os quadros em mp4.
 // Uso: node capturar.mjs sessao.cast [outra.cast...] saida.mp4
-// Ao lado do mp4 fica um png com o último quadro de cada gravação.
+// Ao lado do mp4 fica um png com o último quadro de cada gravação (cortado na última linha), sem o número que ordena a cena.
 import { execFileSync } from 'node:child_process';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
@@ -60,7 +60,13 @@ try {
             total++;
         }
 
-        await writeFile(join(dirname(output), `${basename(cast, '.cast')}.png`), image);
+        // O número na frente do nome só ordena as cenas no vídeo.
+        const height = await page.evaluate(() => window.alturaUsada());
+
+        await page.screenshot({
+            path: join(dirname(output), `${basename(cast, '.cast').replace(/^\d+-/, '')}.png`),
+            clip: { x: 0, y: 0, width: 1040, height },
+        });
     }
 
     execFileSync('ffmpeg', [
