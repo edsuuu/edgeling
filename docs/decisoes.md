@@ -106,3 +106,34 @@ Provado nesta máquina: `gravar.py` (pty), xterm.js no Chrome headless por `play
 - Corpo sem `Content-Length` maior que `max_object_size` não é guardado, mas o `Cache-Status` já saiu com `stored` (T3).
 - `Upgrade` (WebSocket) não funciona (T3).
 - `SIGHUP` encerra o processo (T6). `redirect_http` e `admin_token_file` não têm efeito.
+
+## T2: política RFC 9111 (22/12/2026)
+
+### O que mudou nas interfaces do plano
+
+- `InvalidationTargets` recebe o método e a chave primária que o `guard` montou, não a requisição. Montar a chave de novo aqui criaria uma segunda definição, e a diferença entre as duas seria um objeto que nunca é invalidado. Devolve as chaves em `http` e `https`, prontas para `Engine.Invalidate`.
+- `Freshen` devolve também `ok`. Com `false`, o `ETag` do `304` é de outra representação (§4.3.4) e a busca tem de ser refeita sem condicional.
+- `Directives` ganhou `MustUnderstand`: com ele, status desconhecido não é guardado (§5.2.2.3).
+
+### Escolhas
+
+- A revalidação manda `If-None-Match` e `If-Modified-Since` juntos quando há os dois validadores, como recomenda o §4.3.1. A arquitetura dizia só um.
+- Duração malformada, duração repetida (mesmo com valor igual) ou aspas sem fechamento em `Cache-Control` valem para o cabeçalho inteiro: a resposta não é guardada. Aspas abertas podem esconder um `no-store`. No cliente, o mesmo erro vale como `no-cache`.
+- Prazo inválido não cai para o próximo da lista: `s-maxage=x, max-age=60` não é guardado. `Expires: 0` também não. `max-age=0` é prazo explícito e pode ser guardado para revalidação.
+- `416` não é guardado: depende do `Range` de quem pediu e viraria erro para os outros.
+- `Decide` responde `Miss` a requisição com `Authorization` quando a resposta guardada não tem `public`, `s-maxage` nem `must-revalidate`. A RFC só exige isso ao guardar; a T3 pede que essa requisição também não receba do cache.
+- `max-age`, `min-fresh` ou `max-stale` do cliente limitam também o `stale-while-revalidate`: quem pediu limite não recebe antigo além dele.
+- `Freshen` descarta `Set-Cookie` do `304`, para a sessão de um cliente não entrar no objeto compartilhado, e descarta `Age` e `Date` antigos.
+- `VariantKey` põe o valor entre aspas e aceita nomes em qualquer ordem e caixa. `VaryNames` devolve em minúsculas, como `Admission.Unknown`.
+- A RFC não traz exemplos numéricos no §4.2.3. `TestCurrentAge` cobre as quatro fórmulas dele no lugar dos "quatro exemplos" que o plano cita.
+
+### O que a T3 precisa fazer ao usar o pacote
+
+- Acrescentar `Date` à resposta (200 e 304) que chegar sem ele, antes de `Storable` e de `Freshen` (RFC 9110, §6.6.1). Sem `Date`, `Expires` não dá prazo.
+- Passar o resultado de `Freshen` de novo por `Storable`, com o status guardado: o `304` pode trazer `no-store` ou `private`.
+- Trocar `internal/engine/policy.go` por este pacote. O `engine` ainda usa a política mínima da T1.
+
+### Limites
+
+- Da 65ª tag em diante, a tag é descartada e o purge por ela não alcança o objeto.
+- `Location` que mistura byte cru proibido e `%2F` no mesmo caminho pode não bater com a chave do `guard`, e o objeto dessa URL não é invalidado. A URL alvo da escrita não tem esse limite.

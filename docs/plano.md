@@ -168,7 +168,7 @@ Esperado: `ok` em todos os pacotes; última linha da demo `OK: 1 miss, 1 hit, or
 
 ```go
 type Directives struct {
-    NoStore, NoCache, Private, Public, MustRevalidate, ProxyRevalidate, OnlyIfCached bool
+    NoStore, NoCache, Private, Public, MustRevalidate, ProxyRevalidate, MustUnderstand, OnlyIfCached bool
     MaxAge, SMaxAge, MaxStale, MinFresh, StaleWhileRevalidate, StaleIfError time.Duration
     HasMaxAge, HasSMaxAge, HasMaxStale, MaxStaleAny, Invalid bool
 }
@@ -185,11 +185,11 @@ type Verdict struct { Action Action; StaleIfErrorUntil time.Time; TTL time.Durat
 func Decide(req http.Header, honorClient bool, s Stored, now time.Time) Verdict
 
 func Conditional(s Stored) http.Header                  // If-None-Match, If-Modified-Since
-func Freshen(stored, notModified http.Header) http.Header
+func Freshen(stored, notModified http.Header) (header http.Header, ok bool) // ok=false: 304 de outra representação, refazer sem condicional
 func VaryNames(resp http.Header) (names []string, star bool) // inclui accept-encoding quando há Content-Encoding
 func VariantKey(primary string, names []string, sent http.Header) string // sent: cabeçalhos da requisição montada para a origem
 func Tags(resp http.Header) []string                    // Surrogate-Key + Cache-Tag, até 64
-func InvalidationTargets(req *http.Request, status int, resp http.Header) []string
+func InvalidationTargets(method, primary string, status int, resp http.Header) []string // primary: Admission.Key; devolve chaves em http e https
 ```
 
 **Testes que provam (tabelas, uma linha por caso, com o parágrafo da RFC no nome):**
