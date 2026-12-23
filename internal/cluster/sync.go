@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -34,6 +35,9 @@ type report struct {
 	// Missed diferente de zero: quem pergunta perdeu invalidações. Ele devolve o número depois de esvaziar o cache.
 	Missed uint64 `json:"missed,omitempty"`
 
+	// Behind são os nós que perderam invalidações e ainda não confirmaram a quem responde.
+	Behind []string `json:"behind,omitempty"`
+
 	// Reaches: as próximas invalidações serão enviadas a quem pergunta.
 	Reaches bool `json:"reaches"`
 	Ready   bool `json:"ready"`
@@ -46,6 +50,7 @@ func (c *Cluster) Handler() http.Handler {
 	mux.HandleFunc("POST /cluster/purge", c.receivePurge)
 	mux.HandleFunc("GET /cluster/purges", c.report)
 	mux.HandleFunc("POST /cluster/invalidate", c.receiveInvalidation)
+	mux.HandleFunc("POST /cluster/behind", c.receiveBehind)
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get(headerProto) != "" {
@@ -92,21 +97,48 @@ func (c *Cluster) Broadcast(record purge.Record) (applied, pending []string) {
 }
 
 // Invalidate avisa todos os nós de pé que uma escrita derrubou estas URLs. Vai a todos porque qualquer um pode ter
-// guardado uma cópia enquanto o dono estava fora. Quem não recebeu esvazia o cache quando voltar a conversar.
+// guardado uma cópia enquanto o dono estava fora. Quem não recebeu esvazia o cache quando voltar a conversar, e quem
+// recebeu fica sabendo quem não recebeu: este nó pode estar fora quando o outro voltar.
 func (c *Cluster) Invalidate(primaries []string) {
+	var (
+		mutex  sync.Mutex
+		behind []string
+	)
+
 	c.each(func(p *peer) {
-		if c.owe(p, false) {
+		if !c.owe(p, false) {
+			err := c.send(p, "/cluster/invalidate", primaries)
+
+			if err == nil {
+				return
+			}
+
+			c.down(p, err)
+			c.owe(p, true)
+		}
+
+		mutex.Lock()
+		behind = append(behind, p.name)
+		mutex.Unlock()
+	})
+
+	if len(behind) == 0 {
+		return
+	}
+
+	c.each(func(p *peer) {
+		if slices.Contains(behind, p.name) {
 			return
 		}
 
-		if err := c.send(p, "/cluster/invalidate", primaries); err != nil {
-			c.down(p, err)
-			c.owe(p, true)
+		// Uma falha aqui é corrigida pela próxima consulta de p, que traz a mesma lista.
+		if err := c.send(p, "/cluster/behind", behind); err != nil {
+			slog.Warn("lista de nós atrasados não confirmada", "peer", p.name, "error", err)
 		}
 	})
 }
 
-// owe anota que p perdeu uma invalidação, se ele estiver fora ou se o envio falhou. Olhar e anotar são um passo só:
+// owe anota que p perdeu uma invalidação, se ele estiver fora ou se a perda já é certa (failed). Olhar e anotar são um passo só:
 // entre os dois, p poderia voltar e ouvir que não perdeu nada.
 func (c *Cluster) owe(p *peer, failed bool) (owed bool) {
 	c.mutex.Lock()
@@ -203,6 +235,14 @@ func (c *Cluster) sync(ctx context.Context, p *peer) {
 		}
 
 		c.catchUp(p, answer)
+
+		// Só quem também está fora daqui: o que responde acerta direto com p, e cobrar de novo esvaziaria o cache à toa.
+		for _, name := range answer.Behind {
+			if other := c.find(name); other != nil {
+				c.owe(other, false)
+			}
+		}
+
 		acknowledged = answer.Missed
 
 		if acknowledged == 0 {
@@ -297,6 +337,12 @@ func (c *Cluster) report(w http.ResponseWriter, r *http.Request) {
 		answer.Missed = p.missed
 	}
 
+	for _, other := range c.peers {
+		if other != p && !other.link.Delivered {
+			answer.Behind = append(answer.Behind, other.name)
+		}
+	}
+
 	answer.Reaches = p.reachable
 	c.mutex.Unlock()
 
@@ -329,6 +375,21 @@ func (c *Cluster) receiveInvalidation(w http.ResponseWriter, r *http.Request) {
 
 	if decode(w, r, &primaries) {
 		c.engine.Invalidate(primaries...)
+	}
+}
+
+// receiveBehind anota quem perdeu a escrita que outro nó atendeu, mesmo que daqui ele pareça de pé.
+func (c *Cluster) receiveBehind(w http.ResponseWriter, r *http.Request) {
+	var names []string
+
+	if !decode(w, r, &names) {
+		return
+	}
+
+	for _, name := range names {
+		if p := c.find(name); p != nil {
+			c.owe(p, true)
+		}
 	}
 }
 

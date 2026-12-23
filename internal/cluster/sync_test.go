@@ -299,6 +299,55 @@ func TestMissedInvalidationSurvivesRestart(t *testing.T) {
 	g.expectLocal("/artigo", false, away)
 }
 
+// Quem atendeu a escrita caiu antes de o ausente voltar: o ausente sabe da perda pelo nó que ficou de pé.
+func TestMissedInvalidationTravelsThroughAnotherNode(t *testing.T) {
+	for name, write := range map[string]func(g *grid, path string){
+		"noticed": func(g *grid, path string) {
+			g.stop(g.nodes[2])
+			g.settle()
+			g.nodes[0].send("http", http.MethodPost, path)
+		},
+		"unnoticed": func(g *grid, path string) {
+			g.stop(g.nodes[2])
+			g.nodes[0].send("http", http.MethodPost, path)
+		},
+		"witness was also away": func(g *grid, path string) {
+			g.stop(g.nodes[1])
+			g.stop(g.nodes[2])
+			g.nodes[0].send("http", http.MethodPost, path)
+			g.start(g.nodes[1], nil)
+			g.settle()
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			g := ready(t, "hash", nil)
+			writer, witness, away := g.nodes[0], g.nodes[1], g.nodes[2]
+			path := g.owned(away, "http")
+			g.expect(path, "v1", false, away)
+			g.body.Store("v2")
+			write(g, path)
+			g.stop(writer)
+
+			// O que o nó de pé sabe também tem de sobreviver ao reinício dele.
+			g.stop(witness)
+			g.start(witness, nil)
+			g.start(away, nil)
+			g.settle()
+			g.expectLocal(path, false, away)
+
+			for _, n := range []*node{witness, away} {
+				if body := n.get(path).Body.String(); body != "v2" {
+					t.Errorf("%q after the write", body)
+				}
+			}
+
+			// Com a perda confirmada, o nó de pé não a cobra de novo.
+			g.settle()
+			g.expectLocal(path, true, away)
+		})
+	}
+}
+
 // Nó que perdeu o aviso sem perceber que estava fora: a próxima consulta o corrige.
 func TestMissedInvalidationWhileRunning(t *testing.T) {
 	g := ready(t, "none", nil)
@@ -309,6 +358,18 @@ func TestMissedInvalidationWhileRunning(t *testing.T) {
 	g.expectLocal("/artigo", true, deaf)
 	g.talk()
 	g.expectLocal("/artigo", false, deaf)
+}
+
+// Quem está de pé acerta direto com o nó a que falta avisar; se o recado passasse adiante, esvaziaria o cache duas vezes.
+func TestBehindNotAdoptedWhileReachable(t *testing.T) {
+	g := ready(t, "none", nil)
+	writer, witness, late := g.nodes[0], g.nodes[1], g.nodes[2]
+	writer.owe(writer.find(late.name), true)
+	witness.sync(t.Context(), witness.find(writer.name))
+
+	if !witness.find(late.name).link.Delivered {
+		t.Error("the witness will empty a cache that the writer already empties")
+	}
 }
 
 func TestDamagedStateEmptiesTheOthers(t *testing.T) {
