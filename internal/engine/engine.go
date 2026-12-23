@@ -40,6 +40,11 @@ type Engine struct {
 	flights *flights
 	notify  func(primaries []string)
 
+	// Vazios com um nó só. ready falso: outro nó pode ter invalidado algo que este ainda não sabe.
+	route   func(key string) (peer string, local bool)
+	forward func(w http.ResponseWriter, r *http.Request, peer string) error
+	ready   func() bool
+
 	requests       *metrics.Counter
 	duration       *metrics.Histogram
 	responseBytes  *metrics.Counter
@@ -84,6 +89,15 @@ func New(st *store.Store, g *guard.Guard, marks *purge.Marks, m *metrics.Registr
 }
 
 func (e *Engine) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	e.serve(w, r, e.route != nil)
+}
+
+// ServeLocal atende sem passar a requisição adiante: é a entrada do que outro nó encaminhou.
+func (e *Engine) ServeLocal(w http.ResponseWriter, r *http.Request) {
+	e.serve(w, r, false)
+}
+
+func (e *Engine) serve(w http.ResponseWriter, r *http.Request, routed bool) {
 	started := time.Now()
 	admission := e.guard.Admit(r)
 
@@ -128,7 +142,30 @@ func (e *Engine) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if routed {
+		if peer, local := e.route(admission.Key); !local {
+			err := e.forward(response, r, peer)
+
+			switch {
+			case err == nil:
+				result = "forwarded"
+
+				return
+			case r.Context().Err() != nil:
+				return
+			}
+
+			slog.Warn("encaminhamento falhou, atendendo aqui", "peer", peer, "error", err)
+		}
+	}
+
 	result = e.cached(response, r, admission)
+}
+
+// SetRouter liga o cluster. route diz quem é o dono da chave, forward leva a requisição até ele e só devolve erro
+// antes do primeiro byte, e ready diz se o cache já pode ser lido. Chame antes de atender.
+func (e *Engine) SetRouter(route func(key string) (peer string, local bool), forward func(w http.ResponseWriter, r *http.Request, peer string) error, ready func() bool) {
+	e.route, e.forward, e.ready = route, forward, ready
 }
 
 // OnInvalidate registra quem mais precisa saber das URLs derrubadas por uma escrita. Chame antes de atender.

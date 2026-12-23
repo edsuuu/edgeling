@@ -189,6 +189,10 @@ func (e *Engine) lookup(x *exchange) (*lookup, error) {
 
 // load põe em found o objeto guardado. O purgado não existe: não serve, não cobre falha e não é revalidado.
 func (e *Engine) load(x *exchange, found *lookup) {
+	if e.ready != nil && !e.ready() {
+		return
+	}
+
 	meta, body, ok := e.store.Get(found.variant)
 
 	if !ok {
