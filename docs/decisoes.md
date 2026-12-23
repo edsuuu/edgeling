@@ -353,3 +353,12 @@ Correções da revisão da T8:
 - O exemplo da página passou a usar `127.0.0.1:4151` e `dir = "cache"`: com a porta 80 e `/var/cache/borda`, o `run` falhava sem root. A produção ficou no README, em "Em produção".
 - A instalação à mão no README cria o usuário `borda` e o arquivo em `/etc/borda`. O `check-repo.sh` trava as duas regressões.
 - `TestEngineStalledOriginGivesUp` falhava ao acaso e derrubava o `check-repo.sh`. Eram duas corridas no teste, não no produto: o corpo falso podia sair sem fechar o pipe, e o teste olhava o disco antes de o temporário ser apagado. O corpo agora se fecha sozinho e os testes de corte esperam com `synctest.Wait()`.
+
+## T9: QA (23/12/2026)
+
+- O `scripts/aceite.sh` prova cada critério com os testes nomeados do projeto (cada nome precisa sair como `PASS`) e soma prova de fora, contra o binário, nos critérios 4, 8, 13 e 14 (`qa/ataques.py`).
+- Critério 15: se o bench reprovar com a carga média acima do número de núcleos, o resultado é `não testado`, não `falhou`. A máquina é dividida com outros times e a tabela da T5 já mostrava o p99 seguindo a carga. Se passar, passa com qualquer carga.
+- Ataque com `Content-Length` e `chunked` juntos: relatado em `docs/validacao.md` e não corrigido, porque o QA não edita o produto.
+- Os `.cast` levam um número na frente para dar a ordem do vídeo, e o `capturar.mjs` o tira do nome do print.
+- Os prints são cortados na última linha escrita. Com as 30 linhas inteiras, três deles eram metade vazios na página.
+- A T9 colocou o vídeo e os prints na página (seção "Quatro cenas no terminal"), no lugar que a T8 deixou marcado. A cor do player passou do âmbar para os tokens da página.
