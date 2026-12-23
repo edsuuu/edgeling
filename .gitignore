@@ -1,0 +1,5 @@
+/borda
+qa/node_modules/
+qa/tmp/
+__pycache__/
+.DS_Store

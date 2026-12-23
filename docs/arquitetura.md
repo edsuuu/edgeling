@@ -1,0 +1,291 @@
+# borda: arquitetura
+
+Um binário Go (`borda`), sem banco e sem serviço auxiliar. Go 1.27.5, módulo `github.com/edsuuu/borda`.
+
+## Desenho
+
+```
+cliente ──▶ serve (80/443, TLS, HTTP/2)
+              │
+              ▼
+            guard ── recusa: 400 / 405 / 421
+              │ admite: site + chave + veredito (cache | bypass) + cabeçalhos desconhecidos
+              ├── bypass ─────────────────────────────▶ origin ──▶ origem
+              │     (escrita com 2xx/3xx invalida a URL aqui e nos outros nós)
+              ▼
+            cluster.Route(chave)
+              ├── dono é outro nó ──▶ mTLS ──▶ nó dono (entra direto no engine)
+              ▼ dono é este nó
+            engine
+              ├─ purge.Valid?  ├─ rfc9111.Decide  ├─ voo (coalescência) ou passagem direta
+              ▼                                    ▼
+            store (disco)  ◀───────────────────  origin ──▶ origem
+
+admin (127.0.0.1:9180): /purge  /metrics  /healthz
+cluster (mTLS, :9181):  requisições encaminhadas, /cluster/purge, /cluster/purges, /cluster/invalidate
+```
+
+## Módulos
+
+| Pacote | Responsabilidade | Depende de |
+|---|---|---|
+| `internal/rfc9111` | Política pura da RFC 9111 e da RFC 5861. Sem rede, sem disco, sem relógio (recebe `now`). | `net/http` só pelo tipo `http.Header` |
+| `internal/purge` | Marcas de invalidação, carimbo monotônico e diário em arquivo. | disco |
+| `internal/store` | Objetos em disco, índice em memória, LRU, escrita em voo com leitores acompanhando. | disco |
+| `internal/guard` | Admissão: `Host` para site, método, forma do alvo, limites, chave primária, classe de cada cabeçalho. | `config` |
+| `internal/origin` | Transporte para a origem com bloqueio de endereço na conexão, montagem da requisição pela tabela de cabeçalhos e normalização de `Accept-Encoding`. | `config` |
+| `internal/engine` | Orquestra: consulta, coalescência, passagem direta, busca, revalidação, stale, Range, invalidação por método. | os cinco acima, `metrics` |
+| `internal/cluster` | Nós, hash rendezvous, encaminhamento, propagação e recuperação de purge, invalidação por método entre nós, certificados do cluster. | `purge` |
+| `internal/serve` | Listeners, TLS por arquivo e ACME, recarga, desligamento gracioso. | `config` |
+| `internal/admin` | API de purge, `/metrics`, `/healthz`. | `purge`, `cluster`, `metrics` |
+| `internal/metrics` | Contadores, medidores e histogramas com saída em texto Prometheus. | nada |
+| `internal/config` | TOML para struct, com validação. | `BurntSushi/toml` |
+| `cmd/borda` | `run`, `check`, `purge`, `cluster`, `version`. | tudo |
+
+Núcleo de domínio: `rfc9111`, a regra de validade de `purge` e `cluster.Owner`. São funções puras, testadas por tabela. Interface só existe onde há fronteira externa: a busca na origem entra no `engine` como função (`FetchFunc`), o que basta para os testes. `store` é usado direto, com diretório temporário nos testes.
+
+Dependências externas: `github.com/BurntSushi/toml` v1.6.0 e `golang.org/x/crypto` v0.62.0 (`acme/autocert`). Só de teste: `github.com/prometheus/common/expfmt` (parser, para validar a saída) e `github.com/letsencrypt/pebble/v2` v2.10.3 (servidor ACME local).
+
+## Fluxo de uma requisição
+
+1. `serve` aceita a conexão. Limites: cabeçalhos até 16 KB, `ReadHeaderTimeout` 10 s, `IdleTimeout` 120 s, TLS mínimo 1.2.
+2. `guard.Admit` normaliza o `Host` (minúsculas, sem porta, sem ponto final) e procura o site. Sem site: `421`. Alvo em forma absoluta para outro host, `CONNECT`, `TRACE`: recusa. Monta a chave primária `esquema://host/caminho?query` com os mesmos bytes que irão para a origem. Veredito `bypass` para método diferente de `GET`/`HEAD`, `GET` com corpo, `Upgrade` e `Cache-Control: no-store` na requisição. Para `GET`/`HEAD`, devolve também os nomes dos cabeçalhos desconhecidos (ver "Cabeçalhos da requisição").
+3. Bypass vai por `httputil.ReverseProxy` com o transporte de `origin`. Nada é lido nem escrito no cache. Método inseguro com resposta 2xx ou 3xx invalida, antes de responder ao cliente, a URL alvo e, se forem do mesmo host, `Location` e `Content-Location` (§4.4): neste nó e, com cluster, em todos os nós vivos (ver "Invalidação por método").
+4. Veredito `cache` com cluster ligado: `cluster.Route(chave)`. Se o dono é outro nó vivo, a requisição segue por mTLS para ele e a resposta é repassada sem armazenar aqui. O salto leva o IP do cliente em `Borda-Client-IP` e o esquema original em `Borda-Proto`, aceitos só no listener do cluster. Erro de conexão antes do primeiro byte: marca o nó como fora e atende localmente.
+5. `engine` consulta `store` pela chave primária e descobre os nomes do `Vary` já conhecidos. Requisição com cabeçalho desconhecido que esses nomes não cobrem segue por passagem direta. As demais: monta a requisição para a origem, calcula a chave da variante sobre ela e, se achou objeto e `purge.Valid` confirma, `rfc9111.Decide` diz se serve, revalida, serve antigo revalidando em segundo plano ou trata como falta.
+6. Acerto com status `200`: `http.ServeContent` sobre o arquivo entrega o corpo e resolve `Range`, `If-Range`, `If-None-Match` e `If-Modified-Since` do cliente. Para não inventar `Content-Type` quando a origem não mandou, o cabeçalho é declarado vazio antes da chamada. Acerto com outro status (`301`, `404`, `410`…): a borda escreve o status e os cabeçalhos guardados e copia o corpo; `ServeContent` não é usado porque sempre responde `200` ou `206`. `Age` é calculado na hora nos dois casos.
+7. Falta ou revalidação: entra num voo (ver Coalescência). `origin.NewRequest` monta a requisição pela tabela de cabeçalhos. Se o `Vary` da resposta citar um cabeçalho que o cliente enviou e que não foi repassado, a resposta não é entregue nem armazenada: os nomes do `Vary` são registrados na chave e a busca é refeita uma única vez com eles. A resposta é avaliada por `rfc9111.Storable`; se for armazenável, o corpo vai para um arquivo temporário enquanto é transmitido.
+8. Toda resposta sai com `Cache-Status` (RFC 9211): `borda; hit; ttl=…`, `borda; fwd=miss; stored`, `borda; fwd=stale`, `borda; fwd=bypass`, com `collapsed` quando veio de um voo alheio e `detail="header:<nome>"` na passagem direta. `Surrogate-Key` e `Cache-Tag` são removidos da resposta ao cliente.
+
+## Cabeçalhos da requisição (`GET` e `HEAD` sem corpo)
+
+Cada cabeçalho do cliente cai em uma classe. A tabela mora em `guard`; `origin.NewRequest` monta a requisição a partir dela.
+
+| Classe | Cabeçalhos | Vai para a origem | Entra na chave |
+|---|---|---|---|
+| Base | `Accept`, `Accept-Language`, `Accept-Encoding` (normalizado), `User-Agent`, `Referer`, `Cookie`, `Authorization`, `Sec-Fetch-*` | sim | só se a origem citar no `Vary` |
+| Chaveados | `Origin`, os de `forward_headers` do site, os citados no `Vary` já conhecido da URL | sim | sim |
+| Do cache | `Cache-Control`, `Pragma`, `If-*`, `Range` | não: o cache resolve (Range sem objeto passa direto) | não |
+| Descartáveis | `Sec-*` fora `Sec-Fetch-*`, `DNT`, `Priority`, `Upgrade-Insecure-Requests`, os de `drop_headers` do site | não, salvo quando citados no `Vary` | só quando citados no `Vary` |
+| Nunca seguem | `X-Forwarded-*`, `Forwarded`, `X-Original-URL`, `X-Rewrite-URL`, `X-HTTP-Method-Override`, `X-HTTP-Method`, `X-Method-Override`, hop-by-hop, `Borda-*` | não; a borda escreve `Host`, `Via`, `X-Forwarded-For`, `X-Forwarded-Proto` e `X-Forwarded-Host` | pelo valor que a borda escreveu |
+| Desconhecidos | qualquer outro: `X-Api-Key`, `X-Requested-With`, `X-Inertia`, `RSC`… | sim | ver passagem direta |
+
+**Passagem direta.** Requisição com cabeçalho desconhecido que o `Vary` conhecido da URL não cobre não é respondida do cache e não entra em voo. Vai sozinha para a origem com os cabeçalhos desconhecidos junto, e a resposta vai só para esse cliente. Ela só é armazenada se for armazenável e o `Vary` dela citar todos os desconhecidos enviados, que então passam a ser chaveados. Assim `GET /api/pedidos` com `X-Api-Key` chega inteiro à origem e nunca vira objeto, e a primeira requisição com `X-Inertia: true` já grava a variante certa. O operador vê o motivo em `Cache-Status` e no log de acesso. Para dar cache a um cabeçalho que a origem não declara no `Vary`, ele entra em `forward_headers` (passa a ser chaveado). Para um cabeçalho que um balanceador na frente injeta em toda requisição (um id de rastreio), `drop_headers`.
+
+Duas regras valem em qualquer caminho e são o que os testes atacam:
+
+1. Uma resposta só é armazenada se todo cabeçalho do cliente que chegou à origem for da classe base ou estiver na chave.
+2. Uma resposta só é entregue ou armazenada se todo cabeçalho que o `Vary` dela cita e que o cliente enviou tiver chegado à origem. Os da classe que nunca segue contam pelo valor que a borda escreveu, então só os descartáveis podem cair nisso; a busca é refeita uma vez.
+
+A chave da variante é calculada sobre a requisição montada para a origem, não sobre a do cliente. O que a origem não recebeu não entra na chave.
+
+Para os cabeçalhos da classe base, quem garante a variante é a origem: se a resposta muda conforme `Cookie`, `User-Agent`, `Accept`, `Accept-Language`, `Referer` ou `Sec-Fetch-*`, ela precisa declarar `Vary`.
+
+## Política de cache (RFC 9111, cache compartilhado)
+
+- **Armazena** só resposta final e completa a `GET`. `HEAD` é servido a partir do `GET` armazenado.
+- **Não armazena:** resposta sem frescor explícito (`s-maxage`, `max-age` ou `Expires` válidos), `no-store` (requisição ou resposta), `private`, `Vary: *`, status `206`, resposta com `Set-Cookie`, corpo incompleto, objeto maior que `max_object_size`, requisição com `Authorization` sem `public`, `s-maxage` ou `must-revalidate` na resposta. Recusar é sempre permitido pela RFC; armazenar errado não.
+- **Frescor:** `s-maxage`, depois `max-age`, depois `Expires - Date`. Não há heurística: `Last-Modified` sozinho não dá prazo a nada. Informação de frescor inválida ou duplicada conta como expirado. `max-age` acima de 2³¹ vira 2³¹.
+- **Erros:** status ≥ 400 tem teto de 60 s de frescor.
+- **Idade:** fórmula do §4.2.3 com `request_time`, `response_time`, `Date` e `Age` recebidos. Diferenças negativas viram zero.
+- **Diretivas do cliente:** `no-cache`, `max-age`, `min-fresh`, `max-stale` e `only-if-cached` (responde `504` sem objeto utilizável) são respeitadas. `ignore_client_cache_control = true` no site desliga isso.
+- **Validação:** `If-None-Match` com o `ETag` armazenado, senão `If-Modified-Since`. `304` atualiza os cabeçalhos armazenados (§3.2) regravando só o arquivo de metadados.
+- **Antigo (stale):** proibido com `must-revalidate`, `proxy-revalidate`, `s-maxage` e `no-cache`. Permitido com `stale-while-revalidate`, `stale-if-error` (erro de rede ou 500, 502, 503, 504) e `max-stale` do cliente. Consequência que o README avisa: `s-maxage=60, stale-while-revalidate=300` nunca serve o antigo, porque `s-maxage` implica `proxy-revalidate` (§5.2.2.10). Quem quer o antigo usa `max-age` no lugar de `s-maxage`.
+- **Variantes:** chave da variante é a primária mais os valores, na requisição montada para a origem, dos cabeçalhos chaveados e dos citados no `Vary`, em ordem alfabética. No máximo 64 variantes por chave; passou, sai a mais antiga.
+- **`Accept-Encoding`:** vai para a origem normalizado em um de quatro valores, e é esse valor que entra na chave: `br, gzip` (cliente aceita os dois), `br`, `gzip` ou `identity`. Codificação com `q=0` conta como não aceita. O transporte usa `DisableCompression: true`, para o Go não acrescentar `gzip` nem descomprimir por conta própria. Resposta com `Content-Encoding` entra na variante por `Accept-Encoding` mesmo quando a origem esqueceu o `Vary` (nginx com `gzip_vary off`, o padrão), para que cliente sem suporte não receba bytes comprimidos.
+
+## Coalescência
+
+Um voo por chave. O primeiro a chegar é o líder e faz a busca; os demais esperam os cabeçalhos.
+
+- Resposta armazenável: os seguidores leem do arquivo temporário à medida que ele cresce. Nada de corpo em memória.
+- Resposta não armazenável: os seguidores não recebem essa resposta. Cada um busca a sua, e a chave fica marcada por 10 s para que os próximos nem entrem na fila (hit-for-miss).
+- `Vary` revelou que o seguidor é de outra variante: ele reentra com a chave da variante.
+- A busca não morre se o líder desconectar (`context.WithoutCancel`), só pelos limites de tempo da origem.
+- Origem cortou no meio: os clientes têm a conexão abortada e nada é armazenado.
+- Passou de `max_object_size` sem `Content-Length`: quem já está lendo recebe tudo; o arquivo é descartado no fim.
+- Revalidação e revalidação em segundo plano usam o mesmo voo.
+- Passagem direta não entra em voo: cada requisição com cabeçalho desconhecido faz a própria busca. É o mesmo custo de um bypass.
+
+Protótipo descartável rodado no planejamento (Go 1.27.5, `GOMAXPROCS=2`, `-race`): 200 clientes, objeto de 4 MB vindo em 40 pedaços, origem recebeu 1 requisição, corpo idêntico para todos, primeiro byte do seguidor mais lento em 76 ms de 1,49 s totais. Com resposta `private`: 1 cliente servido pelo voo, 19 mandados buscar sozinhos.
+
+## Purge
+
+Regra única: **um objeto ou um voo só pode ser usado se o carimbo de início da busca for maior que toda marca que se aplica a ele.**
+
+- Carimbo: `max(relógio em ns, último + 1)`. Sempre cresce, mesmo se o relógio recuar. O maior valor conhecido é recuperado do diário e do índice na subida.
+- Marcas: por URL (hash de `host/caminho?query`, sem o esquema: vale para `http` e `https` e para todas as variantes), por tag, por prefixo (lista, varredura linear, também sem esquema) e total.
+- A marca compara com o início da busca, não com o fim. Busca iniciada antes do purge e terminada depois nasce inválida. Requisição que chega depois do purge não entra num voo anterior a ele.
+- Tags vêm de `Surrogate-Key` (separadas por espaço) e `Cache-Tag` (por vírgula): até 64 por objeto.
+- Diário em arquivo (`purge.log`), só acréscimo, até 100.000 registros. Ao compactar, o carimbo do registro mais novo descartado vira piso: tudo anterior ao piso é inválido. Invalida a mais, nunca a menos.
+- O purge só responde `200` depois de `fsync` do diário. Se a gravação falhar (disco cheio, permissão), a marca fica valendo em memória e a resposta é `500` com o motivo: quem chamou sabe que um reinício pode desfazer o purge.
+- Purge por URL ou prefixo normaliza o host como o `guard`. Host fora da configuração: `404`, sem abrir conexão.
+- Invalidação por método não usa marca nem diário (ver abaixo): escrita frequente encheria os 100.000 registros e o piso da compactação derrubaria o cache inteiro.
+- API: `POST /purge` no listener de admin com `Authorization: Bearer <token>` e corpo `{"url"|"tag"|"prefix": "…"}` ou `{"all": true}`. Comparação do token em tempo constante. Respostas: `200`, `202` (algum nó pendente), `400`, `401`, `404` (host fora da configuração) e `500` (diário não gravou). `borda purge` é o cliente de linha de comando.
+
+### Invalidação por método
+
+Depois de `POST`, `PUT`, `PATCH` ou `DELETE` com 2xx ou 3xx, para a URL alvo e para `Location` e `Content-Location` do mesmo host, nos dois esquemas:
+
+- os objetos de todas as variantes são apagados do `store`;
+- toda busca em voo dessas URLs é marcada: termina de entregar a quem já está nela, não armazena, e quem chega depois não entra nela.
+
+Tudo em memória e limitado pelo número de buscas em curso. Com cluster, o nó que atendeu a escrita manda o mesmo pedido a todos os nós vivos antes de responder ao cliente.
+
+## Armazenamento
+
+- `<dir>/objects/ab/<sha256 da chave da variante>.meta` (JSON) e `.body`. Escrita em `<dir>/tmp/` e `rename`: primeiro o corpo, depois os metadados. Objeto existe quando o `.meta` existe.
+- Acesso por `os.Root`: nenhum caminho sai do diretório.
+- Sem `fsync` nos objetos: cache é descartável. O `purge.log` é a exceção (ver Purge). Na subida, `tmp/` é esvaziado, `.body` órfão é apagado e objeto cujo tamanho não bate com o `.meta` é removido.
+- Índice em memória (chave primária, nomes do `Vary`, variantes, tamanho, último acesso), reconstruído lendo os `.meta` na subida.
+- LRU exato com `container/list` e um mutex. Passou de `max_size`, sai o menos usado. Arquivo aberto por um leitor continua legível depois de removido.
+- Os bytes das escritas em andamento (`tmp/`) contam no uso. Com `Content-Length`, o espaço é reservado no início; sem ele, a cada pedaço. Sem espaço depois da expulsão, a resposta é entregue sem armazenar. O diretório nunca passa de `max_size`, com qualquer número de buscas simultâneas.
+- Disco cheio ou erro de escrita: a resposta é entregue sem armazenar e a métrica de erro sobe.
+
+## Vários nós
+
+- Lista estática de nós em `[cluster]`. Comunicação por mTLS num listener próprio. `borda cluster init` cria a CA e `borda cluster cert` emite o certificado de cada nó (`crypto/x509`).
+- Dono da chave: hash rendezvous (HRW) sobre os nós vivos. Quando um nó cai, só as chaves dele mudam de dono.
+- Requisição encaminhada entra pelo listener do cluster e é sempre atendida ali, nunca reencaminhada. O dono monta a chave com o esquema de `Borda-Proto`, não com o do salto mTLS: o objeto `http` e o `https` da mesma URL continuam distintos em qualquer nó de entrada. Cabeçalhos `Borda-*` vindos do listener público são descartados.
+- Saúde: sonda `/healthz` a cada 1 s. Fora depois de 2 falhas ou de um erro de conexão no encaminhamento; de volta depois de 2 respostas boas e do purge sincronizado.
+- `routing = "none"` desliga o encaminhamento e mantém a propagação de purge. Serve para nós em regiões diferentes.
+- Purge: o nó que recebe aplica, registra no diário e envia a todos. Resposta `200` quando todos os vivos confirmaram; `202` com a lista de pendentes quando algum está fora.
+- Recuperação: cada nó guarda no diário todo purge que aplicou, de qualquer origem. Cada nó pede aos outros "o que vem depois da posição X do seu diário" a cada 5 s e antes de voltar a servir cache depois de subir. Diário do outro foi truncado ou recriado: purge total local.
+- Purge total local esvazia o `store` e marca as buscas em voo. Não gera registro no diário, então não se propaga aos outros nós.
+- Invalidação por método: `POST /cluster/invalidate` com as chaves, para todos os nós vivos, com limite de 2 s por nó, antes de responder ao cliente. Vai a todos, e não só ao dono, porque um nó que atendeu como reserva enquanto o dono estava fora pode ter cópia; isso também cobre `routing = "none"` sem caso especial. Envio que falha marca o nó como fora.
+- Nó que ficou fora perde invalidações por método, que não têm diário. Cada nó conta, por par, quantas deixou de entregar; par que já estava fora quando o processo subiu conta como incerto. A resposta de `/cluster/purges` leva esse número. Quem volta ou sobe faz purge total local se algum par respondeu incerto ou com número diferente do último que viu (zero para quem acabou de subir). Teto: nó que reinicia num cluster com escritas pode voltar com o cache frio. Saída: anel de invalidações com posição, como o diário.
+- Cada nó aplica o purge com o próprio carimbo. Não depende de relógio sincronizado.
+
+## Decisões
+
+| Decisão | Alternativa | Motivo |
+|---|---|---|
+| Motor de cache próprio | Souin, `httpcache`, Varnish na frente | Coalescência com streaming, purge sem corrida e tabela de cabeçalhos precisam estar no mesmo lugar. É o produto. |
+| Objeto como dois arquivos | bbolt, Pebble, um arquivo com cabeçalho | `sendfile`, `rename` atômico, `304` regrava só os metadados, zero dependência. |
+| Índice só em memória, refeito na subida | Índice persistido | Menos estado para corromper. Teto: ~1 milhão de objetos leva dezenas de segundos para subir. Saída: snapshot do índice. |
+| Tabela de classes de cabeçalho; desconhecido vira passagem direta | Lista de bloqueio; descartar o desconhecido | Bloqueio nunca é completo. Descartar quebra API (`X-Api-Key` some e a origem responde `401`). Na passagem direta o cabeçalho chega à origem e a resposta só vira objeto se ele estiver na chave. |
+| `Origin` sempre na chave | Confiar em `Vary: Origin` | Origem que reflete `Origin` em `Access-Control-Allow-Origin` sem `Vary` é comum, e o custo é uma variante por origem de CORS. |
+| `Sec-Fetch-*` segue para a origem sem entrar na chave | Descartar com o resto de `Sec-*` | Origem que recusa requisição entre sites por `Sec-Fetch-Site` costuma aceitar quando o cabeçalho falta. Descartar desligaria essa defesa em silêncio. |
+| Sem frescor heurístico | 10% de `Date - Last-Modified` | Site estático sem `Cache-Control` ficaria preso numa versão antiga por até 24 h sem ter pedido cache. A RFC permite não usar heurística. |
+| Invalidação por método apaga e marca voos, sem diário | Registrar como purge | Escrita frequente encheria o diário e o piso da compactação invalidaria tudo. |
+| Marca com carimbo no purge | Apagar arquivos na hora | Resolve a corrida com busca em voo e o purge por tag sem índice reverso. |
+| Carimbo monotônico próprio | Relógio de parede | Um recuo do NTP deixaria objeto antigo valendo depois do purge. |
+| HRW com lista estática | Anel consistente, gossip (`memberlist`) | HRW cabe em 15 linhas e dispensa anel. Lista estática dispensa protocolo de membros. |
+| mTLS entre nós com CA gerada pelo binário | HMAC sobre HTTP, WireGuard obrigatório | HMAC só na requisição deixa a resposta adulterável, o que é envenenamento entre nós. |
+| Purge puxado periodicamente além de empurrado | Fila de reenvio | Um mecanismo só cobre nó fora, partição e reinício. |
+| Bloqueio de endereço em `Dialer.Control` | Resolver o nome e checar antes | `Control` vê o IP que será de fato conectado, depois do DNS. Fecha DNS rebinding. |
+| `acme/autocert` | CertMagic, lego | Cobre nó único com TLS-ALPN-01 e já é do ecossistema Go. Cluster fica com arquivo. |
+| TOML | JSON, YAML | Operador precisa de comentário. Uma dependência sem transitivas. |
+| Métricas escritas à mão | `prometheus/client_golang` | Contador, medidor e histograma em texto são poucas dezenas de linhas. |
+| `http.ServeContent` para acertos com status `200` | Implementar Range e condicionais | A biblioteca padrão já segue a RFC 9110. Só serve para `200`: ela sempre escreve `200` ou `206` (`code := StatusOK` em `net/http/fs.go`), então os outros status são escritos à mão. |
+| Respeitar `Cache-Control` do cliente por padrão | Ignorar, como CDNs comerciais | O objetivo é cache correto. A coalescência limita o abuso e há chave por site para desligar. |
+| Range sem cache passa direto | Buscar o objeto inteiro e fatiar | Simples e correto. Teto: site só de vídeo nunca popula. Saída: preenchimento em segundo plano. |
+
+## Segurança
+
+### Envenenamento de cache
+
+1. **Chave:** esquema, host validado, caminho e query com os mesmos bytes enviados à origem. Nenhuma normalização de caminho.
+2. **Cabeçalhos para a origem:** pela tabela de "Cabeçalhos da requisição" e suas duas regras. Os de troca de URL, de método e `X-Forwarded-*` do cliente nunca seguem. Cabeçalho desconhecido segue, mas a resposta só é compartilhada se ele estiver na chave. `Origin` está sempre na chave. Para a classe base (`Cookie`, `User-Agent`, `Accept`, `Accept-Language`, `Referer`, `Sec-Fetch-*`) a borda não protege sozinha: origem que varia a resposta por eles sem declarar `Vary` pode ter o cache envenenado, e o README diz isso.
+3. **Corpo em `GET`/`HEAD`:** bypass.
+4. **Sessão:** resposta com `Set-Cookie` nunca é armazenada; nada é armazenado sem frescor explícito; `Authorization` segue o §3.5.
+5. **Negação de serviço por cache (CPDoS):** erro só com frescor explícito e teto de 60 s; cabeçalhos de troca de método não chegam à origem; resposta a requisição com cabeçalho desconhecido (inclusive gigante) não é compartilhada.
+6. **Host:** só os da configuração. `origin_host` fixo ou o host validado.
+7. **Desync:** o servidor HTTP do Go recusa mensagens ambíguas e a requisição para a origem é montada do zero.
+8. **Explosão de variantes:** teto de 64 por chave.
+9. **Cache deception:** a borda nunca força cache por extensão ou caminho. Quem decide é a origem.
+10. **Entre nós:** mTLS. **Purge e métricas:** listener de admin em loopback, token obrigatório no purge.
+
+### SSRF
+
+1. Origem só vem do arquivo de configuração. Não existe função que busque URL informada pelo cliente.
+2. `Dialer.Control` recusa loopback, privados (10/8, 172.16/12, 192.168/16, fc00::/7), link-local (169.254/16, fe80::/10), CGNAT (100.64/10), não especificado, multicast, 192.0.0.0/24, 198.18.0.0/15, 240.0.0.0/4, 64:ff9b::/96 e IPv4 mapeado em IPv6. Origem escrita como IP literal na configuração é intenção explícita e passa. Origem por nome só alcança essas faixas com `allow_private_origin = true`. Como `origin = "http://localhost:3000"` é nome e daria `502` só no primeiro uso, `borda check` e a subida resolvem o nome uma vez e avisam, citando `allow_private_origin`, quando ele cai numa faixa bloqueada. É aviso, não proteção: quem bloqueia continua sendo o `Control`.
+3. Redirect da origem é repassado ao cliente, nunca seguido.
+4. Invalidação por `Location` e `Content-Location` só calcula chave; não busca.
+5. Encaminhamento só para nós da lista, por mTLS.
+6. ACME só emite para hosts da configuração (`HostPolicy`).
+7. TLS da origem verificado; `origin_ca_file` para CA própria.
+
+Protótipo rodado no planejamento: com `Control` no `Dialer`, foram recusados `127.0.0.1`, `localhost`, `[::1]`, `[::ffff:127.0.0.1]`, `0.0.0.0`, `169.254.169.254`, `10.0.0.1`, `2130706433`, `0x7f.1` e `127.1`.
+
+## Falhas
+
+| Falha | Comportamento |
+|---|---|
+| Origem fora | `stale-if-error` serve o antigo; senão `502` (erro) ou `504` (tempo), com `Cache-Status` |
+| Origem corta no meio | Conexão do cliente abortada, nada armazenado |
+| Disco cheio | Entrega sem armazenar, métrica `borda_store_errors_total` |
+| Gravação do `purge.log` falha | Purge responde `500`; a marca vale em memória até o reinício |
+| Queda de energia logo depois de um purge com `200` | O registro está no disco (`fsync`); o purge continua valendo |
+| Nó fora durante uma escrita (`POST` com 2xx) | Ao voltar, faz purge total local se algum par deixou de lhe entregar invalidação |
+| Objeto corrompido | Removido, vira falta |
+| `kill -9` | `tmp/` limpo e órfãos apagados na subida |
+| Nó dono fora | Atende localmente e o HRW redistribui |
+| Nó volta sem alcançar nenhum outro | Serve o cache local; purge aceito só por nós que estão fora chega quando um deles voltar. Limite documentado. |
+| Configuração ou certificado inválido no `SIGHUP` | Mantém o anterior e registra o erro |
+| `SIGTERM` | Para de aceitar, espera até 30 s as respostas em curso |
+| Relógio recua | Idade nunca negativa; purge protegido pelo carimbo |
+
+## Configuração
+
+```toml
+[server]
+http  = ":80"
+https = ":443"
+admin = "127.0.0.1:9180"
+admin_token_file = "/etc/borda/admin.token"
+
+[cache]
+dir = "/var/cache/borda"
+max_size = "20GB"
+max_object_size = "1GB"
+
+[tls]
+mode = "files"            # files | acme | off
+acme_email = ""
+
+[[site]]
+hosts  = ["exemplo.com", "www.exemplo.com"]
+origin = "http://127.0.0.1:3000"
+cert_file = "/etc/borda/exemplo.pem"
+key_file  = "/etc/borda/exemplo.key"
+# origin_host, origin_ca_file, allow_private_origin,
+# ignore_client_cache_control, redirect_http
+# forward_headers = ["X-Requested-With"]   # seguem para a origem e entram na chave
+# drop_headers    = ["X-Amzn-Trace-Id"]    # removidos antes de classificar
+
+[cluster]
+self  = "10.0.0.1:9181"
+peers = ["10.0.0.2:9181", "10.0.0.3:9181"]
+routing = "hash"          # hash | none
+ca_file = "/etc/borda/cluster-ca.pem"
+cert_file = "/etc/borda/node.pem"
+key_file  = "/etc/borda/node.key"
+```
+
+## Métricas
+
+`borda_requests_total{site,cache}` (`hit`, `miss`, `stale`, `revalidated`, `bypass`, `collapsed`, `error`), `borda_request_duration_seconds`, `borda_origin_requests_total{site,code}`, `borda_origin_duration_seconds`, `borda_response_bytes_total{site}`, `borda_store_bytes`, `borda_store_objects`, `borda_store_evictions_total`, `borda_store_errors_total`, `borda_purges_total{kind}`, `borda_guard_rejected_total{reason}`, `borda_origin_blocked_total{site}`, `borda_peer_up{peer}`, `borda_peer_forward_total{peer,result}`.
+
+Log de acesso em JSON por `log/slog` na saída padrão. Na passagem direta, o campo `bypass` traz o cabeçalho que a causou (`header:x-requested-with`).
+
+## Página (`site/`)
+
+Único lugar com tela. HTML e CSS sem build, sem fonte nem script de terceiros.
+
+Prints e vídeo saem sem gravar a tela. A sessão real do terminal é gravada em arquivo (`qa/gravar.py`, pty da biblioteca padrão do Python, saída com tempos), reproduzida quadro a quadro numa página local com xterm.js e fotografada pelo Google Chrome já instalado, em modo headless, por `playwright-core` (dependências travadas em `qa/package.json`). O `ffmpeg` do sistema junta os quadros em mp4. Roda sob `vez tela 1`. VHS, ttyd e `ffmpeg -f avfoundation` ficam de fora: os dois primeiros não estão instalados e o último grava a tela inteira do dono.
+
+Direção: sala de máquinas. Fundo escuro, texto claro, uma linha âmbar que representa a borda entre cliente e origem. Dado em fonte monoespaçada, explicação em sans do sistema. O destaque da página é o terminal real mostrando falta, acerto e purge.
+
+| Token | Escuro | Claro (`prefers-color-scheme: light`) |
+|---|---|---|
+| `--fundo` | `#0e1116` | `#fbfaf7` |
+| `--superficie` | `#161b22` | `#f1eee8` |
+| `--linha` | `#2a313c` | `#d9d4c9` |
+| `--texto` | `#e6edf3` | `#1a1d21` |
+| `--texto-fraco` | `#9aa7b4` | `#55606b` |
+| `--destaque` | `#f2a33a` | `#8f5400` |
+| `--acerto` | `#3fb950` | `#156c2e` |
+| `--falta` | `#f0883e` | `#a04808` |
+
+Tipografia: `system-ui` para texto, `ui-monospace, "SF Mono", Menlo` para dado. Escala 14, 16, 20, 28, 44 px. Espaço em múltiplos de 4 px. Raio 6 px. Coluna de 72 caracteres. Contraste AA em todos os pares texto e fundo, foco visível, navegação por teclado, vídeo com controles e sem autoplay, animação desligada em `prefers-reduced-motion`.

@@ -1,0 +1,78 @@
+# borda: decisões tomadas sem consulta
+
+Registro do planejamento de 22/12/2026. Motivos técnicos estão em `arquitetura.md`.
+
+## Produto
+
+- "Vários nós com roteamento" foi lido como: nós com lista estática que dividem o cache por hash rendezvous e propagam purge. Roteamento geográfico e DNS ficam com quem opera.
+- Padrão é respeitar `Cache-Control` do cliente (RFC). Quem quiser o comportamento de CDN comercial liga `ignore_client_cache_control`.
+- A borda nunca força cache contra o que a origem declarou. Sem regra por extensão ou caminho e sem frescor heurístico na v1: só é armazenado o que tem `s-maxage`, `max-age` ou `Expires`.
+- Requisição com cabeçalho que a borda não conhece passa direto para a origem com ele. Não é respondida do cache e só vira objeto se a origem citar o cabeçalho no `Vary`.
+- Resposta com `Set-Cookie` nunca é armazenada, mesmo a RFC permitindo.
+- ACME só em nó único. Cluster usa certificado de arquivo.
+- Sem painel web. A única tela é a página em `site/`.
+- Licença Apache-2.0 (infraestrutura, regra do programa).
+
+## Skills (busca com `find-skills`, `npx skills find`)
+
+- Consultas: `golang`, `http caching`, `reverse proxy`, `cdn`.
+- Go: `samber/cc-skills-golang` (4.191 estrelas, 45 a 49 mil instalações por skill). Já instaladas nesta máquina: `golang-code-style`, `golang-concurrency`, `golang-error-handling`, `golang-security`, `golang-testing`. O plano manda usá-las.
+- Opcionais do mesmo repositório, não instaladas: `golang-performance` e `golang-context`. Comando, se o dono quiser: `npx skills add samber/cc-skills-golang@golang-performance`.
+- Cache HTTP, proxy reverso e CDN: só apareceram skills com 3 a 600 instalações, de autores sem histórico, ou de configuração de Caddy e Nginx. Nenhuma recomendada. A referência é a RFC 9111 e a suíte `http-tests/cache-tests`.
+- Nada foi instalado.
+
+## Verificado no planejamento
+
+- Go local: `go1.27.5 darwin/arm64` (última da série 1.27). Sem servidor HTTP/3 na biblioteca padrão. `httptest.NewTestServer` com `testing/synctest` disponível para teste com tempo falso.
+- Versões: `BurntSushi/toml` v1.6.0, `golang.org/x/crypto` v0.62.0, Pebble v2.10.3, `http-tests/cache-tests` v0.4.6 em `9cb2113` (exige Node ≥ 22.19; a máquina tem 24.15).
+- Protótipo descartável (fora do repositório): coalescência com streaming por arquivo e bloqueio de endereço em `Dialer.Control`. Comando: `GOMAXPROCS=2 go test -race -count=1 -v ./...`. Resultado: 200 clientes, 1 requisição à origem, primeiro byte do seguidor mais lento em 76 ms de 1,49 s; resposta `private` não compartilhada (1 servido, 19 mandados buscar sozinhos); 10 formas de endereço interno recusadas depois do DNS.
+
+## Não testado no planejamento
+
+- A suíte `cache-tests` não foi rodada por quem planejou. O que está no plano vem da leitura do código dela em `9cb2113` (ver "Revisão do plano"). Os números de execução citados lá são do revisor.
+- O patch da suíte (`qa/cache-tests.patch`) não foi escrito nem aplicado; a T3 começa por ele.
+- O caminho de prints e vídeo (pty, xterm.js, Chrome headless por `playwright-core`, `ffmpeg`) não foi executado. A T1 prova ou registra o bloqueio.
+- Os 80% por grupo do critério 2 são um piso escolhido sem rodar a suíte. Se a primeira execução mostrar que é o número errado, muda-se o número com registro aqui, não a regra.
+- `autocert` contra Pebble com validação TLS-ALPN-01 local.
+- Unidade systemd (Docker desligado nesta máquina; sem Linux local).
+- Meta de 5.000 req/s com p99 < 50 ms.
+- VHS, ttyd e asciinema não estão instalados e não serão: a gravação não depende mais deles.
+
+## Revisão do plano (22/12/2026)
+
+O primeiro plano foi reprovado com 16 pontos. Todos procedem no essencial e foram corrigidos em `objetivo.md`, `arquitetura.md` e `plano.md`. Nenhum foi rejeitado por inteiro. Abaixo, o que foi conferido e as partes da correção sugerida que não foram adotadas como vieram, com motivo.
+
+### Conferido
+
+- **`Req-Num` (critério 2).** Lido em `9cb2113`: `test-engine/client/fetching.mjs` acrescenta `Test-Name`, `Test-ID` e `Req-Num` a toda requisição; `test-engine/server/handle-test.mjs` lê `request.headers['req-num']` em dois pontos e guarda o valor no estado, e sem o cabeçalho guarda `NaN`; `test-engine/client/test.mjs` acusa `retry` quando há números repetidos no estado. `test-engine/cli.mjs` classifica com `determineTestResult` de `test-engine/lib/results.mjs`, que não importa nada de navegador. Tipos de resultado: `pass`, `fail`, `optional_fail`, `yes`, `no`, `setup_fail`, `harness_fail`, `dependency_fail`, `retry`, `untested`. A execução com proxy sem cache relatada pelo revisor (0 falhas, 428 de dependência, 36 de repetição) não foi refeita aqui.
+- **Achado a mais na suíte:** `test-engine/server/server.mjs` faz `server.listen(port)`, em todas as interfaces. O patch prende em `127.0.0.1`. Porta e pidfile vêm de `npm_config_port` e `npm_config_pidfile`.
+- **Heurística na suíte.** Em `tests/heuristic-freshness.mjs`, os testes que esperam reuso são `optimal` (9) ou `check` (11); os `required` (7) esperam que não haja reuso. Tirar a heurística não gera falha obrigatória.
+- **`Vary` na suíte.** `vary-match` é `optimal`, depende de `freshness-max-age`, e quase todo o resto de `tests/vary.mjs` depende dele. A primeira requisição já leva `Foo: 1`.
+- **`ServeContent`.** `net/http/fs.go` do Go 1.27.5, linha 283: `code := StatusOK`.
+- **Gravação.** `vhs`, `ttyd` e `asciinema` ausentes; `ffmpeg`, `ffprobe`, Node 24.15 e Google Chrome presentes. Versões atuais no npm: `playwright-core` 1.66.1 e `@xterm/xterm` 6.0.0.
+
+### Adotado com ajuste
+
+| Ponto | Sugestão do revisor | O que ficou | Motivo |
+|---|---|---|---|
+| Cabeçalho desconhecido em `GET` | Bypass completo, sem ler nem gravar cache | Passagem direta: não lê, não entra em voo, mas grava quando o `Vary` da resposta cita todos os desconhecidos enviados | Com bypass puro, a primeira requisição com `Foo: 1` nunca vira objeto, `vary-match` falha e todos os testes de `Vary` da suíte viram falha de dependência. O critério 2 novo exige que `Vary` seja testado de verdade. A regra de segurança é a mesma: nada é compartilhado se o cabeçalho não estiver na chave. |
+| Alternativa do mesmo ponto | Manter o descarte e registrar cada nome em log e métrica | Rejeitada | Descartar `X-Api-Key` quebra a API mesmo com aviso. O motivo da passagem direta aparece em `Cache-Status` e no log de acesso; métrica por nome de cabeçalho teria cardinalidade controlada pelo cliente. |
+| `Vary` cita cabeçalho não repassado | Não entregar, registrar o `Vary` e refazer a busca uma vez | Adotado, mas só alcança os descartáveis (`Sec-CH-*`, `DNT`…) | Com a passagem direta, o desconhecido já chega à origem na primeira busca, sem segunda requisição. Refazer a busca em todo caso faria a suíte acusar `retry` em cada teste de `Vary`. |
+| Lista de descartáveis | `Sec-*` inteiro | `Sec-*` menos `Sec-Fetch-*`, que segue sem entrar na chave | Origem que recusa requisição entre sites por `Sec-Fetch-Site` costuma aceitar quando o cabeçalho falta. Descartar desligaria essa defesa sem aviso. |
+| `Accept-Encoding` | Separar a classe da chave do valor enviado | Um valor só, normalizado em `br, gzip`, `br`, `gzip` ou `identity`, usado no envio e na chave | Com quatro valores não sobra diferença entre classe e valor, e cliente que só aceita `br` não recebe objeto gzip. |
+| `Accept-Encoding`, a mais | (não pedido) | Resposta com `Content-Encoding` entra na variante por `Accept-Encoding` mesmo sem `Vary` | Ao deixar o gzip passar, o padrão do nginx (`gzip_vary off`) faria `curl` sem `--compressed` receber bytes comprimidos do cache. |
+| Invalidação por método em cluster | Enviar ao nó dono (a todos em `routing = none`), com marca que vale contra busca em voo | Enviar a todos os nós vivos nos dois modos; em vez de marca, apagar do `store` e marcar os voos da URL | Nó que atendeu como reserva enquanto o dono estava fora pode ter cópia. Marca em memória por URL cresce sem limite; voo marcado é limitado pelas buscas em curso. |
+| Invalidação por método, a mais | (não pedido) | Nó que volta faz purge total local se algum par deixou de lhe entregar invalidação | Sem diário, quem ficou fora não tem como saber o que perdeu. Teto registrado na arquitetura. |
+| Purge total local | (não pedido) | Esvazia o `store` sem registro no diário | Com registro, o purge total de um nó que volta se propagaria e esfriaria o cluster inteiro. |
+| Portas 4150 a 4159 | Aplicar a faixa a tudo | Faixa para scripts e Pebble; testes em Go usam `httptest` em `127.0.0.1:0` | Porta dada pelo sistema não colide com outro time, e dez portas fixas não bastam para centenas de servidores de teste. |
+| Controle negativo | Proxy sem cache tem de reprovar | `internal/e2e/nocache`, uma dúzia de linhas com `httputil`, atrás de `scripts/cache-tests.sh --controle` | Roda no mesmo script e entra no CI. |
+| Vídeo | Reproduzir em xterm.js e capturar com Playwright headless | Igual, com captura quadro a quadro (`page.screenshot`) e `ffmpeg` do sistema, usando `playwright-core` com o Chrome instalado | A gravação de vídeo do Playwright pede o `ffmpeg` dele, baixado para fora da pasta do projeto. Quadro a quadro não depende disso nem de tempo real. |
+| Config | (não pedido) | `drop_headers` por site | Com a passagem direta, um balanceador na frente que injete um id de rastreio em toda requisição zeraria o cache sem saída para o operador. |
+
+### Adotado como veio
+
+`fsync` do `purge.log` e `500` na falha; purge por URL nos dois esquemas, `404` para host fora da configuração e `Borda-Proto` no salto; bytes em voo no limite de disco; `Origin` na chave e a frase corrigida sobre os cabeçalhos da classe base; `ServeContent` só para `200`; aviso de origem por nome em faixa bloqueada e a regra do `s-maxage` nos limites; T3 só depois de T2, T4 e T6, com o `engine` da T1 já somando recusas e convertendo `ErrBlockedAddress`; commits locais pequenos, `git init` e `.gitignore` na T1; sem heurística de frescor.
+
+### Limite que a revisão não citou e fica registrado
+
+- Condicional do cliente não segue para a origem. Página `private` ou `no-cache` com `ETag` é sempre devolvida inteira (`200`) em vez de `304`. Custa banda, não correção. Entra na lista de primeiras tarefas.
