@@ -2,7 +2,7 @@
 
 1. Abra uma issue antes de mudar comportamento. Para começar, veja [docs/primeiras-tarefas.md](docs/primeiras-tarefas.md).
 2. Teste primeiro. Toda correção traz o teste que falhava sem ela.
-3. Antes do PR: `gofmt`, `go vet ./...` e `./scripts/check-repo.sh`. Mudou a política de cache: `./scripts/cache-tests.sh` e `./scripts/cache-tests.sh --controle`.
+3. Antes do PR: `gofmt`, `./scripts/check-repo.sh` (roda `go vet` e os testes). Mudou a política de cache: `./scripts/cache-tests.sh` e `./scripts/cache-tests.sh --controle`.
 4. Sem dependência nova sem combinar na issue.
 
 Código e identificadores em inglês; mensagens ao operador e documentação em português. Commits curtos, um assunto cada. O desenho está em [docs/arquitetura.md](docs/arquitetura.md) e os motivos em [docs/decisoes.md](docs/decisoes.md).
