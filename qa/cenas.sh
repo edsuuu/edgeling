@@ -100,7 +100,7 @@ cena_metricas() {
     titulo "Um pedido com cabeçalho que o edgeling não conhece passa direto:"
     mostrar "curl -s -D - -o /dev/null -H 'Host: loja.test' -H 'X-Api-Key: exemplo' http://127.0.0.1:4151/produtos/42 | grep Cache-Status"
     titulo "Tudo o que aconteceu, no /metrics do endereço de admin:"
-    mostrar "curl -s http://127.0.0.1:4152/metrics | grep -E '^edgeling_(requests|origin_requests|store|purges)'"
+    mostrar "curl -s 127.0.0.1:4152/metrics | grep -E '^edgeling_(requests|origin_requests|store|purges)'"
 }
 
 cena_cluster() {
