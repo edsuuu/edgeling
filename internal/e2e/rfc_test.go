@@ -50,6 +50,40 @@ func TestCachedNon200KeepsStatus(t *testing.T) {
 	}
 }
 
+// Em HTTP/2 até uma escrita vazia depois do 204 é erro, e o cliente veria a conexão cair.
+func TestNoContentOverHTTP2(t *testing.T) {
+	const fromOrigin, fromCache = "borda; fwd=miss", "borda; hit"
+
+	tests := []struct {
+		name     string
+		policy   string
+		method   string
+		statuses []string
+	}{
+		{"get without freshness", "", http.MethodGet, []string{fromOrigin, fromOrigin}},
+		{"head without freshness", "", http.MethodHead, []string{fromOrigin, fromOrigin}},
+		{"get with max-age", "max-age=60", http.MethodGet, []string{fromOrigin, fromCache}},
+		{"head with max-age", "max-age=60", http.MethodHead, []string{fromOrigin, fromOrigin}},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			e := start(t, func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Cache-Control", test.policy)
+				w.WriteHeader(http.StatusNoContent)
+			}, nil).overHTTP2(t)
+
+			for _, want := range test.statuses {
+				resp, _ := e.send(t, test.method, "/")
+
+				if resp.ProtoMajor != 2 || resp.StatusCode != http.StatusNoContent || !strings.HasPrefix(resp.Header.Get("Cache-Status"), want) {
+					t.Errorf("%s %d, Cache-Status = %q, want %q", resp.Proto, resp.StatusCode, resp.Header.Get("Cache-Status"), want)
+				}
+			}
+		})
+	}
+}
+
 func TestRangeAndConditionalFromCache(t *testing.T) {
 	const alphabet = "abcdefghijklmnopqrstuvwxyz"
 

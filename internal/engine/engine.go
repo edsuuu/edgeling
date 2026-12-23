@@ -376,8 +376,11 @@ func stream(w http.ResponseWriter, status int, header http.Header, cacheStatus s
 	for {
 		read, readErr := body.Read(buffer)
 
-		if _, err := w.Write(buffer[:read]); err != nil {
-			panic(http.ErrAbortHandler)
+		// Em HTTP/2, 204 e 304 recusam até uma escrita vazia.
+		if read > 0 {
+			if _, err := w.Write(buffer[:read]); err != nil {
+				panic(http.ErrAbortHandler)
+			}
 		}
 
 		sent += int64(read)

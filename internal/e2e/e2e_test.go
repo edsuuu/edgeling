@@ -18,6 +18,8 @@ import (
 
 type edge struct {
 	url      string
+	client   *http.Client
+	engine   *engine.Engine
 	registry *metrics.Registry
 	fetches  *atomic.Int64
 }
@@ -69,10 +71,26 @@ func startSite(t *testing.T, site config.Site, handler http.HandlerFunc, fetch e
 	}
 
 	registry := metrics.New()
-	server := httptest.NewServer(engine.New(objects, guard.New(sites), registry, fetch))
+	front := engine.New(objects, guard.New(sites), registry, fetch)
+	server := httptest.NewServer(front)
 	t.Cleanup(server.Close)
 
-	return edge{url: server.URL, registry: registry, fetches: fetches}
+	return edge{url: server.URL, client: client, engine: front, registry: registry, fetches: fetches}
+}
+
+// overHTTP2 atende a mesma borda em TLS com HTTP/2, como todo navegador a encontra.
+func (e edge) overHTTP2(t *testing.T) edge {
+	t.Helper()
+
+	server := httptest.NewUnstartedServer(e.engine)
+	server.EnableHTTP2 = true
+	server.StartTLS()
+	t.Cleanup(server.Close)
+
+	e.url = server.URL
+	e.client = server.Client()
+
+	return e
 }
 
 // get pede com Host site.test; headers vem em pares nome, valor.
@@ -103,7 +121,7 @@ func (e edge) send(t *testing.T, method, path string, headers ...string) (*http.
 		req.Header.Set(headers[i], headers[i+1])
 	}
 
-	resp, err := client.Do(req)
+	resp, err := e.client.Do(req)
 
 	if err != nil {
 		t.Fatal(err)
