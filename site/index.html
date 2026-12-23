@@ -89,25 +89,26 @@
 go build -trimpath -o borda ./cmd/borda</pre>
                     </div></li>
                     <li><div>
-                        <p>Escreva <code>borda.toml</code> com o domínio e a origem.</p>
+                        <p>Escreva <code>borda.toml</code> com o domínio e o endereço do seu site. Este é para experimentar sem root.</p>
                         <pre>[server]
-http = ":80"
+http = "127.0.0.1:4151"
 
 [cache]
-dir = "/var/cache/borda"
+dir = "cache"
 
 [[site]]
 hosts = ["exemplo.com"]
 origin = "http://127.0.0.1:3000"</pre>
                     </div></li>
                     <li><div>
-                        <p>Confira o arquivo, suba e aponte o DNS. No Linux, <code>deploy/borda.service</code> cuida do serviço.</p>
+                        <p>Confira o arquivo e suba a borda.</p>
                         <pre>./borda check -c borda.toml
-./borda run -c borda.toml
-curl -sI -H 'Host: exemplo.com' http://127.0.0.1/ | grep Cache-Status</pre>
+./borda run -c borda.toml</pre>
+                        <p>Em outro terminal, rode duas vezes. Se o seu site manda <code>max-age</code>, a primeira resposta traz <code>fwd=miss; stored</code> e a segunda, <code>hit</code>.</p>
+                        <pre>curl -s -D - -o /dev/null -H 'Host: exemplo.com' http://127.0.0.1:4151/ | grep -i cache-status</pre>
                     </div></li>
                 </ol>
-                <p>HTTPS por certificado em arquivo ou Let's Encrypt: veja <a href="https://github.com/edsuuu/borda/blob/main/docs/configuracao.md">todas as opções</a>.</p>
+                <p>Para a porta 80, o serviço no Linux e o DNS, siga <a href="https://github.com/edsuuu/borda#em-produção">Em produção</a>. HTTPS por certificado em arquivo ou Let's Encrypt: veja <a href="https://github.com/edsuuu/borda/blob/main/docs/configuracao.md">todas as opções</a>.</p>
             </div>
         </section>
 
@@ -118,7 +119,7 @@ curl -sI -H 'Host: exemplo.com' http://127.0.0.1/ | grep Cache-Status</pre>
                 <table class="diagnostico">
                     <thead><tr><th scope="col">O que você lê</th><th scope="col">O que fazer</th></tr></thead>
                     <tbody>
-                        <tr><td><code>fwd=miss</code> sem <code>stored</code></td><td>A origem precisa mandar <code>max-age</code>, <code>s-maxage</code> ou <code>Expires</code>. Resposta com <code>Set-Cookie</code>, <code>private</code> ou <code>no-store</code> nunca é guardada.</td></tr>
+                        <tr><td><code>fwd=miss</code> sem <code>stored</code></td><td>A origem precisa mandar <code>max-age</code>, <code>s-maxage</code> ou <code>Expires</code>. Resposta com <code>Set-Cookie</code>, <code>private</code> ou <code>no-store</code> nunca é guardada. <code>HEAD</code> (<code>curl -I</code>) e <code>Range</code> sem o objeto em cache também aparecem assim: confira com <code>GET</code>.</td></tr>
                         <tr><td><code>fwd=bypass; detail="header:..."</code></td><td>Chegou um cabeçalho que a borda não conhece. Se a resposta muda por ele, ponha em <code>forward_headers</code>; se é só rastreio de um balanceador, em <code>drop_headers</code>. A origem também pode citá-lo em <code>Vary</code>.</td></tr>
                         <tr><td><code>fwd=bypass</code> sozinho</td><td>Método diferente de <code>GET</code> e <code>HEAD</code>, <code>GET</code> com corpo, WebSocket ou <code>Cache-Control: no-store</code> no pedido.</td></tr>
                         <tr><td><code>hit</code> com conteúdo velho</td><td>Rode <code>borda purge --url</code>, <code>--tag</code>, <code>--prefix</code> ou <code>--all</code>.</td></tr>
