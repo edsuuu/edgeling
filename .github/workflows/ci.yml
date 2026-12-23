@@ -1,0 +1,69 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: ./scripts/check-repo.sh
+      - run: ./scripts/cache-tests.sh
+      - run: ./scripts/cache-tests.sh --controle
+      - run: ./scripts/demo.sh
+      - run: ./scripts/cluster-demo.sh
+
+  install-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Monta uma release local
+        run: |
+          mkdir dist
+          CGO_ENABLED=0 go build -trimpath -o dist/borda-linux-amd64 ./cmd/borda
+          cp deploy/borda.service dist/
+          (cd dist && sha256sum borda-linux-amd64 borda.service > SHA256SUMS)
+      - name: Instala com o install.sh
+        run: sudo env BORDA_BASE_URL="file://$PWD/dist" sh deploy/install.sh
+      - name: Sobe o serviço e confere falta e acerto
+        run: |
+          mkdir origem && echo oi > origem/index.html
+          cat > origem.py <<'PY'
+          import functools, http.server
+
+          class Origem(http.server.SimpleHTTPRequestHandler):
+              def end_headers(self):
+                  self.send_header("Cache-Control", "max-age=60")
+                  super().end_headers()
+
+          http.server.ThreadingHTTPServer(("127.0.0.1", 3000), functools.partial(Origem, directory="origem")).serve_forever()
+          PY
+          python3 origem.py &
+          sudo tee /etc/borda/borda.toml >/dev/null <<'TOML'
+          [cache]
+          dir = "/var/cache/borda"
+
+          [[site]]
+          hosts = ["exemplo.test"]
+          origin = "http://127.0.0.1:3000"
+          TOML
+          sudo systemctl start borda || { sudo journalctl -u borda --no-pager; exit 1; }
+          sleep 2
+          ask() { curl -sS -D - -o /dev/null -H 'Host: exemplo.test' http://127.0.0.1/; }
+          ask | grep -i 'cache-status: borda; fwd=miss; stored'
+          ask | grep -i 'cache-status: borda; hit'
+          sudo systemctl reload borda
