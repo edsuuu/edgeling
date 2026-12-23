@@ -51,3 +51,16 @@ func ClassOfHeader(name string) HeaderClass {
 
 	return HeaderUnknown
 }
+
+// ListedInConnection diz se o cabeçalho foi declarado hop-by-hop em Connection.
+func ListedInConnection(header http.Header, name string) bool {
+	for _, value := range header.Values("Connection") {
+		for _, listed := range strings.Split(value, ",") {
+			if strings.EqualFold(strings.TrimSpace(listed), name) {
+				return true
+			}
+		}
+	}
+
+	return false
+}
