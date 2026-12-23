@@ -487,3 +487,7 @@ Conferida por leitura contra `docs/objetivo.md` e a página. Além do defeito 3,
 - A página foi aberta em 375, 768 e 1440 px, nos dois temas, servida em `127.0.0.1`: sem rolagem horizontal, sem erro no console e com o vídeo carregando. Prints em `docs/evidencias/design/`.
 - Em 375 px o texto dos prints do terminal fica pequeno demais para ler na página; tocar na imagem abre o arquivo inteiro.
 - Não testado: a página no GitHub Pages, em Safari ou Firefox, e a reprodução do vídeo até o fim no navegador.
+
+### Critério 15: duas medidas no mesmo dia
+
+A tabela acima traz só a última rodada. Na primeira, às 04:58, o bench reprovou: 8.319 req/s com p99 de 67 ms, acima dos 50 ms, com a carga média da máquina perto de 25. Na rodada de 05:28, com carga 19,8, deu 15.720 req/s com p99 de 19 ms. O p99 segue a carga dos outros times, como na tabela de `docs/decisoes.md`. Com a máquina livre, não foi medido.
