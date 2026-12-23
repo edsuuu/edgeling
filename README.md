@@ -198,6 +198,9 @@ Rede e origem:
 
 - Origem por nome que resolve para rede interna, como `localhost`, precisa de `allow_private_origin` ou de IP literal.
 - Origem que fecha conexão parada antes de 4 s pode causar `502` em uma escrita.
+- Cliente que leva mais de 60 s para receber um pedaço de até 32 KB é cortado, quando a resposta de um `GET` vem da origem. No acerto, na escrita (`POST` e parecidos), no WebSocket e no pedido com `no-store` não há esse prazo.
+- Resposta com prazo e sem `Content-Length` que passa de `max_object_size`, ou que enche o cache no meio, chega a todos os que estão na mesma busca no ritmo do mais lento. Quem para de ler cai nos 60 s acima, mas quem lê devagar, sem parar, segura os outros até o fim. Se a origem mandar `Content-Length`, isso não acontece: cada cliente faz a própria busca.
+- Pedido HTTP/1.1 com corpo `chunked` fecha a conexão depois da resposta.
 - `X-Real-IP` e parecidos seguem com o valor do cliente. Na origem, confie só em `X-Forwarded-For`.
 
 Cluster:
@@ -207,7 +210,7 @@ Cluster:
 - Nó isolado que continua recebendo clientes serve o que tem até a rede voltar.
 - Tirar `[cluster]` de um nó e depois repor não avisa os outros do intervalo: rode `purge --all`.
 
-Fora da v1: HTTP/3, compressão ou transformação na borda, WAF e limite de taxa, DNS e anycast, ACME em cluster, descoberta de nós, réplica de objetos, purge suave e pré-aquecimento, várias origens por site com health check, painel web e Windows.
+Fora da v1: HTTP/3, compressão ou transformação na borda, WAF e limite de taxa, DNS e anycast, ACME em cluster, descoberta de nós, réplica de objetos, purge suave e pré-aquecimento, regras de reescrita, TTL forçado por caminho, normalização de query, várias origens por site com health check, painel web e Windows.
 
 ### O que ainda não foi testado
 
@@ -219,7 +222,7 @@ Fora da v1: HTTP/3, compressão ou transformação na borda, WAF e limite de tax
 ## Desenvolvimento
 
 ```sh
-go test -race ./...
+go test -race -tags acme ./...   # o teste do ACME usa as portas 4150 a 4152
 ./scripts/demo.sh            # falta e acerto
 ./scripts/cluster-demo.sh    # três nós
 ./scripts/cache-tests.sh     # suíte http-tests/cache-tests (precisa de Node e rede)

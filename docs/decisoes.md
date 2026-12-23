@@ -362,3 +362,15 @@ Correções da revisão da T8:
 - Os `.cast` levam um número na frente para dar a ordem do vídeo, e o `capturar.mjs` o tira do nome do print.
 - Os prints são cortados na última linha escrita. Com as 30 linhas inteiras, três deles eram metade vazios na página.
 - A T9 colocou o vídeo e os prints na página (seção "Quatro cenas no terminal"), no lugar que a T8 deixou marcado. A cor do player passou do âmbar para os tokens da página.
+
+## Correções da validação final (23/12/2026)
+
+- **Um cliente parado congelava os outros da mesma busca.** Acontecia na resposta cacheável sem `Content-Length` que passa de `max_object_size` e quando o cache enche no meio. O `Relay` espera todos receberem cada pedaço, e nenhum servidor tinha prazo de escrita. Agora `engine.stream` dá 60 s por pedaço, o mesmo limite da origem.
+- O prazo é retirado depois de cada pedaço, e não só no fim da resposta, como a validação sugeriu. Em HTTP/2, o Go derruba o stream quando o prazo vence, mesmo sem escrita pendente. Com a limpeza no fim, `TestOriginPauseKeepsClient` perdia a resposta de uma origem que pausa mais de 60 s, e a própria vítima caía enquanto esperava o cliente parado.
+- Sobra um limite, que foi para o README: quem lê devagar, sem parar, ainda dita o ritmo. Exigir uma velocidade mínima cortaria celular em rede ruim, e o número certo pede medida em uso real. Ficou em `docs/primeiras-tarefas.md`.
+- O prazo não vale no acerto nem no que o `bypass` atende (escrita, WebSocket, `no-store`): ali um cliente parado só prende a própria conexão.
+- **`Content-Length` junto de `chunked`.** O `net/http` apaga o `Content-Length` sem avisar, então a borda não sabe que os dois vieram. A saída foi fechar a conexão HTTP/1 depois de qualquer pedido `chunked`, em todos os listeners. O custo é uma conexão nova por envio desse tipo; navegadores mandam `Content-Length`, e HTTP/2 não usa `chunked`.
+- **Prova do critério 13.** `qa/ataques.py disco` conferia os objetos de maior número, que não são os últimos a terminar. Agora confere os 10 últimos guardados, com o mesmo mínimo de 8.
+- `qa/ataques.py parado` repete de fora o caso do cliente parado e entrou nos ataques do `aceite.sh`.
+- `check-repo.sh` passou a rodar com `-tags acme`, então o CI emite um certificado contra o Pebble a cada mudança.
+- `require_free_port` espera até 30 s antes de desistir. Uma prova vizinha que ainda terminava reprovou o critério 12.

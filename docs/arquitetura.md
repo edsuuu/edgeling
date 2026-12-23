@@ -109,7 +109,7 @@ Um voo por chave. O primeiro a chegar é o líder e faz a busca; os demais esper
 - A busca não morre se o líder desconectar (`context.WithoutCancel`), só pelos limites de tempo da origem ou por 60 s sem um byte do corpo. A que não será gravada é de um cliente só e morre com ele.
 - Falha da origem também é dividida: quem esperava recebe o mesmo erro, ou o antigo quando `stale-if-error` cobre.
 - Origem cortou no meio: os clientes têm a conexão abortada e nada é armazenado.
-- Passou de `max_object_size` sem `Content-Length`: quem já está lendo recebe tudo; o que passou do limite segue pela memória, no ritmo do leitor mais lento, sem ir ao disco. Vale o mesmo quando o disco enche no meio.
+- Passou de `max_object_size` sem `Content-Length`: quem já está lendo recebe tudo; o que passou do limite segue pela memória, no ritmo do leitor mais lento, sem ir ao disco. Vale o mesmo quando o disco enche no meio. Quem leva mais de 60 s para receber um pedaço (até 32 KB) é cortado e solta os outros; o prazo sai a cada pedaço, para a pausa da origem não contar.
 - Revalidação e revalidação em segundo plano usam o mesmo voo.
 - Passagem direta não entra em voo: cada requisição com cabeçalho desconhecido faz a própria busca. É o mesmo custo de um bypass.
 
