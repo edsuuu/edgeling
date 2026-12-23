@@ -384,6 +384,155 @@ func TestRevalidationOutcomes(t *testing.T) {
 	}
 }
 
+// O que a origem responde a um pedido com credencial, cookie ou Range é de quem pediu: o objeto de todos fica.
+func TestPersonalResponseKeepsObject(t *testing.T) {
+	const shared = "max-age=3600"
+
+	private := func() (*http.Response, error) {
+		return reply(http.StatusOK, "seu", "Cache-Control", "private")
+	}
+	unauthorized := func() (*http.Response, error) {
+		return reply(http.StatusUnauthorized, "credencial inválida")
+	}
+	partial := func() (*http.Response, error) {
+		return reply(http.StatusPartialContent, "co", "Content-Range", "bytes 0-1/5")
+	}
+	session := func() (*http.Response, error) {
+		return reply(http.StatusOK, "corpo", "Cache-Control", shared, "Set-Cookie", "sessao=1")
+	}
+	notModified := func() (*http.Response, error) {
+		return reply(http.StatusNotModified, "", "Cache-Control", "private")
+	}
+
+	tests := []struct {
+		name    string
+		policy  string
+		tag     string
+		answer  func() (*http.Response, error)
+		status  int
+		headers []string
+	}{
+		{"401 to a credential", shared, `"1"`, unauthorized, http.StatusUnauthorized, []string{"Authorization", "Bearer lixo"}},
+		{"private to a credential", shared, `"1"`, private, http.StatusOK, []string{"Authorization", "Bearer x"}},
+		{"401 on a public object", "public, " + shared, `"1"`, unauthorized, http.StatusUnauthorized, []string{"Authorization", "Bearer lixo", "Cache-Control", "no-cache"}},
+		{"304 to a credential", "public, " + shared, `"1"`, notModified, http.StatusOK, []string{"Authorization", "Bearer x", "Cache-Control", "no-cache"}},
+		{"range with no-cache", shared, "", partial, http.StatusPartialContent, []string{"Range", "bytes=0-1", "Cache-Control", "no-cache"}},
+		{"cookie with no-cache", shared, `"1"`, session, http.StatusOK, []string{"Cookie", "sessao=0", "Cache-Control", "no-cache"}},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			first := true
+			e := newEdge(t, config.Site{}, 1<<20, func(*http.Request) (*http.Response, error) {
+				if first {
+					first = false
+
+					return reply(http.StatusOK, "corpo", "Cache-Control", test.policy, "ETag", test.tag)
+				}
+
+				return test.answer()
+			})
+
+			e.get()
+
+			if got := e.get(test.headers...); got.status != test.status {
+				t.Errorf("status = %d, want %d", got.status, test.status)
+			}
+
+			if got := e.get(); string(got.body) != "corpo" || !strings.HasPrefix(got.header.Get("Cache-Status"), "borda; hit") {
+				t.Errorf("body = %q, Cache-Status = %q", got.body, got.header.Get("Cache-Status"))
+			}
+
+			e.expectFetches(t, 2)
+		})
+	}
+}
+
+// Vencido, o objeto ainda cobre uma falha da origem, e um 401 ou um 206 não pode tirar isso dos outros.
+func TestPersonalResponseKeepsStaleObject(t *testing.T) {
+	for _, headers := range [][]string{{"Authorization", "Bearer lixo"}, {"Range", "bytes=0-1"}} {
+		t.Run(headers[0], func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				first := true
+				e := newEdge(t, config.Site{}, 1<<20, func(req *http.Request) (*http.Response, error) {
+					switch {
+					case first:
+						first = false
+
+						return reply(http.StatusOK, "corpo", "Cache-Control", "max-age=60, stale-if-error=300")
+					case req.Header.Get("Authorization") != "":
+						return reply(http.StatusUnauthorized, "credencial inválida")
+					case req.Header.Get("Range") != "":
+						return reply(http.StatusPartialContent, "co", "Content-Range", "bytes 0-1/5")
+					}
+
+					return nil, errCut
+				})
+
+				e.get()
+				time.Sleep(90 * time.Second)
+				e.get(headers...)
+
+				if got := e.get(); got.status != http.StatusOK || string(got.body) != "corpo" {
+					t.Errorf("status = %d, body = %q", got.status, got.body)
+				}
+
+				e.expectFetches(t, 3)
+			})
+		})
+	}
+}
+
+// Quem manda credencial recebe a sua resposta e não muda a dos outros: a revalidação em segundo plano continua, e a
+// leva que chega durante ou depois do 401 ainda vira uma busca só.
+func TestCredentialKeepsCoalescing(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e := newEdge(t, config.Site{}, 1<<20, func(req *http.Request) (*http.Response, error) {
+			time.Sleep(time.Second)
+
+			if req.Header.Get("Authorization") != "" {
+				return reply(http.StatusUnauthorized, "credencial inválida")
+			}
+
+			return reply(http.StatusOK, "corpo", "Cache-Control", "max-age=60, stale-while-revalidate=60")
+		})
+
+		// Quando a leva chega, a busca com credencial está no meio (URL fria) ou já terminou (objeto vencido).
+		for _, arrival := range []time.Duration{500 * time.Millisecond, 2 * time.Second} {
+			before := e.fetches.Load()
+			results := make(chan *client, 10)
+
+			go e.get("Authorization", "Bearer lixo")
+
+			time.Sleep(arrival)
+
+			for range 10 {
+				go func() { results <- e.get() }()
+			}
+
+			for range 10 {
+				if got := <-results; string(got.body) != "corpo" {
+					t.Errorf("body = %q", got.body)
+				}
+			}
+
+			e.expectFetches(t, before+2)
+			time.Sleep(200 * time.Second)
+		}
+
+		e.get()
+		time.Sleep(90 * time.Second)
+		e.get("Authorization", "Bearer lixo")
+		e.get()
+		time.Sleep(2 * time.Second)
+
+		// 2 s desde o início da busca em segundo plano, que a origem levou 1 s para responder.
+		if got := e.get(); got.header.Get("Cache-Status") != "borda; hit; ttl=58" {
+			t.Errorf("not refreshed: Cache-Status = %q", got.header.Get("Cache-Status"))
+		}
+	})
+}
+
 func TestStaleWhileRevalidate(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		e := newEdge(t, config.Site{}, 1<<20, func(req *http.Request) (*http.Response, error) {

@@ -122,7 +122,7 @@ func (e *Engine) attempt(x *exchange) (result string, done bool) {
 		return e.lone(x, found), true
 	}
 
-	f, leader := e.flights.join(x.admission.Key, found.variant)
+	f, leader := e.flights.join(x.admission.Key, found.variant, x.aloneKey(found.variant))
 
 	switch {
 	case f == nil:
@@ -141,6 +141,24 @@ func hitStatus(found *lookup) string {
 // partial: Range sem objeto que o atenda vai à origem como veio, e a resposta é só de quem pediu.
 func (x *exchange) partial(found *lookup) bool {
 	return x.r.Header.Get("Range") != "" && found.verdict.Action == rfc9111.Miss
+}
+
+func (x *exchange) credentialed() bool {
+	return len(x.r.Header.Values("Authorization")) > 0
+}
+
+// impersonal diz se a resposta da origem pode desmentir o objeto de todos: pedido inteiro e sem credencial.
+func (x *exchange) impersonal(found *lookup) bool {
+	return x.r.Method == http.MethodGet && !x.partial(found) && !x.credentialed()
+}
+
+// aloneKey separa a marca de quem manda credencial: a recusa dela não diz se a resposta dos outros se divide.
+func (x *exchange) aloneKey(variant string) string {
+	if x.credentialed() {
+		return variant + "\ncredential"
+	}
+
+	return variant
 }
 
 func (e *Engine) lookup(x *exchange) (*lookup, error) {
@@ -200,6 +218,9 @@ func (e *Engine) follow(x *exchange, found *lookup, f *flight) (result string, d
 		return "", false
 	case landed.err != nil:
 		return e.deliver(x, found, landing{err: landed.err}, "; collapsed"), true
+	case landed.credentialed && !landed.reusable:
+		// Era só de quem mandou a credencial; a resposta dos outros ainda pode ser dividida.
+		return "", false
 	case !landed.reusable:
 		return e.lone(x, found), true
 	case landed.refreshed:
@@ -257,7 +278,7 @@ func (e *Engine) lone(x *exchange, found *lookup) string {
 
 // refresh revalida em segundo plano, a menos que alguém já esteja fazendo isso.
 func (e *Engine) refresh(x *exchange, variant string) {
-	f, leader := e.flights.join(x.admission.Key, variant)
+	f, leader := e.flights.join(x.admission.Key, variant, x.aloneKey(variant))
 
 	if !leader {
 		return
@@ -357,6 +378,7 @@ type answer struct {
 func (e *Engine) fetch(x *exchange, found *lookup, f *flight) (landed landing) {
 	ctx, cancel := context.WithCancel(context.WithoutCancel(x.r.Context()))
 	landed.err = errInterrupted
+	landed.credentialed = x.credentialed()
 
 	defer func() {
 		if landed.writer == nil && landed.resp == nil {
@@ -364,7 +386,7 @@ func (e *Engine) fetch(x *exchange, found *lookup, f *flight) (landed landing) {
 		}
 
 		if landed.err == nil && !landed.reusable && f.variant != "" {
-			e.flights.markAlone(f.variant)
+			e.flights.markAlone(x.aloneKey(f.variant))
 		}
 
 		e.flights.land(f, landed)
@@ -397,13 +419,14 @@ func (e *Engine) fetch(x *exchange, found *lookup, f *flight) (landed landing) {
 
 	if reply.refreshed {
 		reply.resp.Body.Close()
-		e.renew(&landed, found, reply)
+		e.renew(&landed, x, found, reply)
 
 		return landed
 	}
 
-	// Uma resposta nova e completa desmente a guardada, mesmo quando não pode ficar no lugar dela.
-	if found.body != nil && !reply.storable && x.r.Method == http.MethodGet && !serverFailure(status) {
+	// Dentro do prazo vale o que a origem prometeu a todos; a resposta que não se guarda pode ser só de quem pediu.
+	// Vencido, o objeto sai: o stale-while-revalidate continuaria servindo uma página que a origem já tirou.
+	if found.body != nil && !reply.storable && found.verdict.TTL <= 0 && x.impersonal(found) && !serverFailure(status) {
 		e.store.Delete(found.variant)
 	}
 
@@ -420,7 +443,7 @@ func (e *Engine) fetch(x *exchange, found *lookup, f *flight) (landed landing) {
 }
 
 // renew aplica o 304 ao objeto guardado, ou o apaga se a origem deixou de permitir.
-func (e *Engine) renew(landed *landing, found *lookup, reply *answer) {
+func (e *Engine) renew(landed *landing, x *exchange, found *lookup, reply *answer) {
 	meta := found.meta
 	meta.Header = reply.header
 	meta.VaryNames = reply.names
@@ -433,7 +456,9 @@ func (e *Engine) renew(landed *landing, found *lookup, reply *answer) {
 	landed.meta = meta
 
 	if !reply.storable {
-		e.store.Delete(found.variant)
+		if x.impersonal(found) {
+			e.store.Delete(found.variant)
+		}
 
 		return
 	}

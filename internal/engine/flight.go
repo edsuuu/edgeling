@@ -44,6 +44,8 @@ type landing struct {
 	meta      store.Meta
 	refreshed bool // 304: vale o corpo que já estava guardado
 	reusable  bool // pode responder a quem esperou, sem outra validação
+
+	credentialed bool // quem buscou mandou Authorization
 }
 
 // flights guarda as buscas em curso. Só shared é dividido entre clientes; active alcança também as avulsas,
@@ -59,17 +61,17 @@ func newFlights() *flights {
 	return &flights{active: map[*flight]struct{}{}, shared: map[string]*flight{}, alone: map[string]time.Time{}}
 }
 
-// join entra na busca da variante ou abre uma. f nil: a resposta dela não se divide, e cada um busca a sua.
-func (fs *flights) join(primary, variant string) (f *flight, leader bool) {
+// join entra na busca da variante ou abre uma. f nil: há marca em aloneKey, e cada um busca a sua resposta.
+func (fs *flights) join(primary, variant, aloneKey string) (f *flight, leader bool) {
 	fs.mutex.Lock()
 	defer fs.mutex.Unlock()
 
-	if until, found := fs.alone[variant]; found {
+	if until, found := fs.alone[aloneKey]; found {
 		if time.Now().Before(until) {
 			return nil, false
 		}
 
-		delete(fs.alone, variant)
+		delete(fs.alone, aloneKey)
 	}
 
 	if f, found := fs.shared[variant]; found {
@@ -164,7 +166,7 @@ func (fs *flights) unshare(f *flight) {
 
 // markAlone evita que a próxima leva espere por uma resposta que não poderá usar (hit-for-miss).
 // ponytail: cheio de marcas vivas, esquece todas; o custo é uma fila a mais por URL.
-func (fs *flights) markAlone(variant string) {
+func (fs *flights) markAlone(aloneKey string) {
 	fs.mutex.Lock()
 	defer fs.mutex.Unlock()
 
@@ -178,7 +180,7 @@ func (fs *flights) markAlone(variant string) {
 		clear(fs.alone)
 	}
 
-	fs.alone[variant] = now.Add(aloneFor)
+	fs.alone[aloneKey] = now.Add(aloneFor)
 }
 
 // doom condena as buscas escolhidas: quem já está nelas recebe a resposta, nada é gravado e ninguém mais entra.
