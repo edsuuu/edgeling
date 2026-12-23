@@ -90,7 +90,7 @@ func TestAdversarialFatGetNotShared(t *testing.T) {
 	}
 
 	req.Host = "site.test"
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := client.Do(req)
 
 	if err != nil {
 		t.Fatal(err)
@@ -145,7 +145,7 @@ func TestAdversarialOriginRedirectNotFollowed(t *testing.T) {
 	}
 
 	req.Host = "site.test"
-	resp, err := http.DefaultTransport.RoundTrip(req)
+	resp, err := client.Do(req)
 
 	if err != nil {
 		t.Fatal(err)

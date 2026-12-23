@@ -2,20 +2,27 @@
 package engine
 
 import (
+	"context"
 	"errors"
 	"io"
 	"log/slog"
+	"maps"
 	"net"
 	"net/http"
+	"net/http/httptrace"
+	"net/http/httputil"
+	"net/textproto"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/edsuuu/borda/internal/config"
 	"github.com/edsuuu/borda/internal/guard"
 	"github.com/edsuuu/borda/internal/metrics"
 	"github.com/edsuuu/borda/internal/origin"
+	"github.com/edsuuu/borda/internal/rfc9111"
 	"github.com/edsuuu/borda/internal/store"
 )
 
@@ -25,9 +32,11 @@ type Engine struct {
 	// MaxObjectSize é o maior corpo que vai para o cache; zero não limita.
 	MaxObjectSize int64
 
-	store *store.Store
-	guard *guard.Guard
-	fetch FetchFunc
+	store   *store.Store
+	guard   *guard.Guard
+	origin  FetchFunc
+	flights *flights
+	notify  func(primaries []string)
 
 	requests       *metrics.Counter
 	duration       *metrics.Histogram
@@ -47,7 +56,8 @@ func New(st *store.Store, g *guard.Guard, m *metrics.Registry, fetch FetchFunc) 
 	e := &Engine{
 		store:          st,
 		guard:          g,
-		fetch:          fetch,
+		origin:         fetch,
+		flights:        newFlights(),
 		requests:       m.Counter("borda_requests_total", "Requisições atendidas, por resultado do cache.", "site", "cache"),
 		duration:       m.Histogram("borda_request_duration_seconds", "Tempo para atender a requisição.", seconds),
 		responseBytes:  m.Counter("borda_response_bytes_total", "Bytes de corpo entregues ao cliente.", "site"),
@@ -104,7 +114,7 @@ func (e *Engine) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		)
 	}()
 
-	if admission.Verdict == guard.Bypass || len(admission.Unknown) > 0 {
+	if admission.Verdict == guard.Bypass {
 		result = e.bypass(response, r, admission)
 
 		return
@@ -113,204 +123,167 @@ func (e *Engine) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	result = e.cached(response, r, admission)
 }
 
-// ponytail: bypass pelo mesmo caminho da falta, sem Upgrade. A T3 passa a usar httputil.ReverseProxy.
-func (e *Engine) bypass(w http.ResponseWriter, r *http.Request, admission guard.Admission) string {
+// OnInvalidate registra quem mais precisa saber das URLs derrubadas por uma escrita. Chame antes de atender.
+func (e *Engine) OnInvalidate(notify func(primaries []string)) {
+	e.notify = notify
+}
+
+// Invalidate apaga as variantes das URLs e condena as buscas em curso delas, que já não podem virar objeto.
+// As buscas vêm primeiro: a que publicar antes de ser condenada é apagada em seguida.
+func (e *Engine) Invalidate(primaries ...string) {
+	e.flights.doom(func(primary string) bool { return slices.Contains(primaries, primary) })
+
+	for _, primary := range primaries {
+		e.store.DeletePrimary(primary)
+	}
+
+	e.measureStore()
+}
+
+// InvalidateAll esvazia o cache local.
+func (e *Engine) InvalidateAll() {
+	e.flights.doom(func(string) bool { return true })
+	e.store.Clear()
+	e.measureStore()
+}
+
+type roundTripper func(*http.Request) (*http.Response, error)
+
+func (f roundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
+	return f(req)
+}
+
+// bypass leva a requisição à origem e a resposta ao cliente sem tocar no cache, a não ser para invalidar.
+func (e *Engine) bypass(w *recorder, r *http.Request, admission guard.Admission) string {
+	const cacheStatus = "borda; fwd=bypass"
+
+	site := admission.Site
+	result := "bypass"
+	out, err := bypassRequest(r, site)
+
+	if err != nil {
+		return e.fail(w, site, err, cacheStatus)
+	}
+
+	proxy := httputil.ReverseProxy{
+		FlushInterval: -1,
+		ErrorLog:      slog.NewLogLogger(slog.Default().Handler(), slog.LevelWarn),
+		Transport: roundTripper(func(req *http.Request) (*http.Response, error) {
+			return e.roundTrip(site, req)
+		}),
+		Rewrite: func(proxied *httputil.ProxyRequest) {
+			// Só websocket: com h2c o cliente falaria direto com a origem, por fora da admissão.
+			if strings.EqualFold(proxied.Out.Header.Get("Upgrade"), "websocket") {
+				out.Header.Set("Connection", "Upgrade")
+				out.Header.Set("Upgrade", "websocket")
+			}
+
+			proxied.Out.URL = out.URL
+			proxied.Out.Host = out.Host
+			proxied.Out.Header = out.Header
+		},
+		ModifyResponse: func(resp *http.Response) error {
+			if resp.StatusCode == http.StatusSwitchingProtocols {
+				// Daqui em diante a conexão é do túnel e WriteHeader não é mais chamado.
+				w.status = resp.StatusCode
+			}
+
+			targets := rfc9111.InvalidationTargets(r.Method, admission.Key, resp.StatusCode, resp.Header)
+
+			if len(targets) > 0 {
+				e.Invalidate(targets...)
+
+				if e.notify != nil {
+					e.notify(targets)
+				}
+			}
+
+			resp.Header.Del("Surrogate-Key")
+			resp.Header.Del("Cache-Tag")
+			resp.Header.Add("Cache-Status", cacheStatus)
+
+			return nil
+		},
+		ErrorHandler: func(_ http.ResponseWriter, _ *http.Request, err error) {
+			result = e.fail(w, site, err, cacheStatus)
+		},
+	}
+
+	// Sem isto o Go adivinharia um Content-Type que a origem não mandou.
+	w.Header()["Content-Type"] = nil
+	proxy.ServeHTTP(w, r)
+
+	return result
+}
+
+// bypassRequest manda tudo o que o cliente enviou, menos drop_headers e a classe que nunca segue.
+func bypassRequest(r *http.Request, site *config.Site) (*http.Request, error) {
 	var names []string
 
 	for name := range r.Header {
-		if !slices.Contains(admission.Site.DropHeaders, name) {
+		if !slices.Contains(site.DropHeaders, name) {
 			names = append(names, name)
 		}
 	}
 
-	status := "borda; fwd=bypass"
+	out, err := origin.NewRequest(r.Context(), r, site, names)
 
-	if len(admission.Unknown) > 0 {
-		status += `; detail="header:` + admission.Unknown[0] + `"`
+	if err != nil || r.Method == http.MethodGet || r.Method == http.MethodHead {
+		return out, err
 	}
 
-	out, err := origin.NewRequest(r.Context(), r, admission.Site, names)
-
-	if err != nil {
-		return e.fail(w, admission.Site, err, status)
-	}
-
-	resp, err := e.roundTrip(admission.Site, out)
-
-	if err != nil {
-		return e.fail(w, admission.Site, err, status)
-	}
-
-	defer resp.Body.Close()
-
-	e.deliver(w, resp, status, nil)
-
-	return "bypass"
-}
-
-func (e *Engine) cached(w http.ResponseWriter, r *http.Request, admission guard.Admission) string {
-	site := admission.Site
-	known, _ := e.store.VaryNames(admission.Key)
-	keyed := keyedNames(site, known)
-	out, err := origin.NewRequest(r.Context(), r, site, keyed)
-
-	if err != nil {
-		return e.fail(w, site, err, "borda; fwd=miss")
-	}
-
-	// ponytail: com Authorization o cache não é lido nem escrito. A T2 aplica o §3.5 da RFC 9111.
-	shared := r.Header.Get("Authorization") == ""
-	forward := "miss"
-
-	if shared {
-		meta, body, found := e.store.Get(variantKey(admission.Key, keyed, out.Header))
-
-		if found {
-			defer body.Close()
-
-			age := originAge(meta.Header) + time.Since(meta.RequestTime)
-
-			if ttl := lifetime(meta.Header) - age; ttl > 0 {
-				serveStored(w, r, meta, body, age, ttl)
-
-				return "hit"
-			}
-
-			forward = "stale"
+	// Numa escrita a troca de método não envenena nada, e há APIs que dependem dela.
+	for _, name := range []string{"X-Http-Method-Override", "X-Http-Method", "X-Method-Override"} {
+		if values, found := r.Header[name]; found {
+			out.Header[name] = values
 		}
 	}
 
-	requested := time.Now()
-	resp, err := e.roundTrip(site, out)
-
-	if err != nil {
-		return e.fail(w, site, err, "borda; fwd="+forward)
-	}
-
-	defer resp.Body.Close()
-
-	var writer *store.Writer
-
-	if shared && r.Method == http.MethodGet {
-		writer = e.begin(admission, r, out, resp, requested)
-	}
-
-	status := "borda; fwd=" + forward
-
-	if writer != nil {
-		status += "; stored"
-	}
-
-	e.deliver(w, resp, status, writer)
-
-	return "miss"
+	return out, nil
 }
 
-// begin devolve nil quando a resposta não pode ser guardada.
-func (e *Engine) begin(admission guard.Admission, in, out *http.Request, resp *http.Response, requested time.Time) *store.Writer {
-	stripHopByHop(resp.Header)
-
-	vary, star := varyNames(resp.Header)
-	tooBig := e.MaxObjectSize > 0 && resp.ContentLength > e.MaxObjectSize
-
-	if resp.StatusCode != http.StatusOK || star || tooBig || lifetime(resp.Header) <= originAge(resp.Header) {
-		return nil
+// forwardInterim repassa ao cliente as respostas 1xx da origem, menos em HTTP/1.0, que não as conhece
+// (RFC 9110, §15.2). Depois de stop, w não é mais tocado.
+func forwardInterim(ctx context.Context, w http.ResponseWriter, r *http.Request) (traced context.Context, stop func()) {
+	if w == nil || !r.ProtoAtLeast(1, 1) {
+		return ctx, func() {}
 	}
 
-	for _, name := range vary {
-		// A origem varia por um cabeçalho que o cliente mandou e ela não recebeu: não guarda.
-		// ponytail: ainda entrega a resposta; a T3 refaz a busca com o cabeçalho.
-		if len(in.Header.Values(name)) > 0 && len(out.Header.Values(name)) == 0 {
+	var mutex sync.Mutex
+
+	stopped := false
+	trace := &httptrace.ClientTrace{
+		Got1xxResponse: func(code int, header textproto.MIMEHeader) error {
+			mutex.Lock()
+			defer mutex.Unlock()
+
+			if stopped {
+				return nil
+			}
+
+			maps.Copy(w.Header(), http.Header(header))
+			w.WriteHeader(code)
+			clear(w.Header())
+
 			return nil
-		}
+		},
 	}
 
-	writer, err := e.store.Begin(store.Meta{
-		Primary:      admission.Key,
-		Variant:      variantKey(admission.Key, keyedNames(admission.Site, vary), out.Header),
-		Status:       resp.StatusCode,
-		Header:       resp.Header.Clone(),
-		VaryNames:    vary,
-		RequestTime:  requested,
-		ResponseTime: time.Now(),
-		Stamp:        uint64(requested.UnixNano()),
-	})
+	return httptrace.WithClientTrace(ctx, trace), func() {
+		mutex.Lock()
+		defer mutex.Unlock()
 
-	if err != nil {
-		e.storeFailed(err)
-
-		return nil
-	}
-
-	return writer
-}
-
-// deliver repassa a resposta da origem e, com writer, grava o corpo enquanto transmite.
-func (e *Engine) deliver(w http.ResponseWriter, resp *http.Response, cacheStatus string, writer *store.Writer) {
-	defer func() {
-		if writer != nil {
-			writer.Abort()
-		}
-	}()
-
-	stripHopByHop(resp.Header)
-	writeHeader(w.Header(), resp.Header, cacheStatus)
-	w.WriteHeader(resp.StatusCode)
-
-	controller := http.NewResponseController(w)
-	buffer := make([]byte, 32<<10)
-	var stored int64
-
-	for {
-		read, readErr := resp.Body.Read(buffer)
-
-		if writer != nil && read > 0 {
-			stored += int64(read)
-			_, err := writer.Write(buffer[:read])
-
-			switch {
-			case err != nil:
-				e.storeFailed(err)
-				writer.Abort()
-				writer = nil
-			case e.MaxObjectSize > 0 && stored > e.MaxObjectSize:
-				writer.Abort()
-				writer = nil
-			case stored == resp.ContentLength:
-				// Grava antes do último pedaço: quem já recebeu tudo encontra o objeto.
-				e.commit(writer)
-				writer = nil
-			}
-		}
-
-		if _, err := w.Write(buffer[:read]); err != nil {
-			panic(http.ErrAbortHandler)
-		}
-
-		if resp.ContentLength < 0 {
-			controller.Flush()
-		}
-
-		if errors.Is(readErr, io.EOF) {
-			break
-		}
-
-		if readErr != nil {
-			// Abortar a conexão mostra o corte ao cliente; encerrar normalmente o esconderia.
-			slog.Error("origem cortou a resposta", "error", readErr)
-			panic(http.ErrAbortHandler)
-		}
-	}
-
-	if writer != nil {
-		e.commit(writer)
-		writer = nil
+		stopped = true
 	}
 }
 
 func (e *Engine) roundTrip(site *config.Site, req *http.Request) (*http.Response, error) {
 	started := time.Now()
-	resp, err := e.fetch(site, req)
+	resp, err := e.origin(site, req)
+
+	if errors.Is(err, origin.ErrBlockedAddress) {
+		e.blocked.Inc(site.Hosts[0])
+	}
 
 	if err != nil {
 		return nil, err
@@ -323,32 +296,21 @@ func (e *Engine) roundTrip(site *config.Site, req *http.Request) (*http.Response
 }
 
 func (e *Engine) fail(w http.ResponseWriter, site *config.Site, err error, cacheStatus string) string {
-	status := http.StatusBadGateway
-
 	var network net.Error
 
-	switch {
-	case errors.Is(err, origin.ErrBlockedAddress):
-		e.blocked.Inc(site.Hosts[0])
-	case errors.As(err, &network) && network.Timeout():
-		status = http.StatusGatewayTimeout
+	if errors.As(err, &network) && network.Timeout() {
+		return e.refuse(w, site, err, cacheStatus, http.StatusGatewayTimeout)
 	}
 
+	return e.refuse(w, site, err, cacheStatus, http.StatusBadGateway)
+}
+
+func (e *Engine) refuse(w http.ResponseWriter, site *config.Site, err error, cacheStatus string, status int) string {
 	slog.Error("falha na origem", "host", site.Hosts[0], "status", status, "error", err)
 	w.Header().Set("Cache-Status", cacheStatus)
 	http.Error(w, http.StatusText(status), status)
 
 	return "error"
-}
-
-func (e *Engine) commit(writer *store.Writer) {
-	if err := writer.Commit(); err != nil {
-		e.storeFailed(err)
-
-		return
-	}
-
-	e.measureStore()
 }
 
 func (e *Engine) storeFailed(err error) {
@@ -362,31 +324,79 @@ func (e *Engine) measureStore() {
 	e.storeBytes.Set(float64(bytes))
 }
 
-// keyedNames são os cabeçalhos que entram na chave: Vary conhecido, Origin e forward_headers.
-func keyedNames(site *config.Site, vary []string) []string {
-	names := append([]string{"Origin"}, vary...)
-	names = append(names, site.ForwardHeaders...)
-
-	slices.Sort(names)
-
-	return slices.Compact(names)
-}
-
-// serveStored só recebe status 200: http.ServeContent resolve HEAD, Range e condicionais.
-func serveStored(w http.ResponseWriter, r *http.Request, meta store.Meta, body io.ReadSeeker, age, ttl time.Duration) {
-	header := meta.Header.Clone()
+func serveStored(x *exchange, meta store.Meta, body io.ReadSeeker, cacheStatus string) {
+	header := x.w.Header()
+	writeHeader(header, meta.Header, cacheStatus)
+	setAge(header, meta)
 	header.Del("Content-Length")
 
-	writeHeader(w.Header(), header, "borda; hit; ttl="+strconv.Itoa(int(ttl.Seconds())))
-	w.Header().Set("Age", strconv.Itoa(int(age.Seconds())))
+	// http.ServeContent resolve Range e condicionais, mas só sabe responder 200, 206, 304, 412 e 416.
+	if meta.Status == http.StatusOK {
+		modified, err := http.ParseTime(meta.Header.Get("Last-Modified"))
 
-	modified, err := http.ParseTime(header.Get("Last-Modified"))
+		if err != nil {
+			modified = time.Time{}
+		}
 
-	if err != nil {
-		modified = time.Time{}
+		http.ServeContent(x.w, x.r, "", modified, body)
+
+		return
 	}
 
-	http.ServeContent(w, r, "", modified, body)
+	if meta.Status != http.StatusNoContent {
+		header.Set("Content-Length", strconv.FormatInt(meta.Size, 10))
+	}
+
+	x.w.WriteHeader(meta.Status)
+
+	if x.r.Method == http.MethodHead {
+		return
+	}
+
+	if _, err := io.Copy(x.w, body); err != nil {
+		panic(http.ErrAbortHandler)
+	}
+}
+
+func setAge(header http.Header, meta store.Meta) {
+	age := rfc9111.CurrentAge(storedOf(meta), time.Now())
+	header.Set("Age", strconv.Itoa(int(age.Seconds())))
+}
+
+// stream entrega o corpo à medida que ele chega.
+func stream(w http.ResponseWriter, status int, header http.Header, cacheStatus string, body io.Reader) {
+	writeHeader(w.Header(), header, cacheStatus)
+	w.WriteHeader(status)
+
+	controller := http.NewResponseController(w)
+	buffer := make([]byte, 32<<10)
+	length := header.Get("Content-Length")
+	sent := int64(0)
+
+	for {
+		read, readErr := body.Read(buffer)
+
+		if _, err := w.Write(buffer[:read]); err != nil {
+			panic(http.ErrAbortHandler)
+		}
+
+		sent += int64(read)
+
+		// O fim do corpo sai junto com o fim da requisição: quem recebeu tudo já encontra as métricas somadas.
+		if read > 0 && strconv.FormatInt(sent, 10) != length {
+			controller.Flush()
+		}
+
+		if errors.Is(readErr, io.EOF) {
+			return
+		}
+
+		if readErr != nil {
+			// Abortar a conexão mostra o corte ao cliente; encerrar normalmente o esconderia.
+			slog.Error("resposta cortada", "error", readErr)
+			panic(http.ErrAbortHandler)
+		}
+	}
 }
 
 func writeHeader(target, source http.Header, cacheStatus string) {

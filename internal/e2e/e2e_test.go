@@ -22,8 +22,21 @@ type edge struct {
 	fetches  *atomic.Int64
 }
 
+// client não negocia gzip por conta própria nem segue redirect: o teste vê o que a borda mandou.
+var client = &http.Client{
+	Transport:     &http.Transport{DisableCompression: true},
+	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+}
+
 // start monta a borda na frente de uma origem falsa. fetch nil usa o transporte real.
 func start(t *testing.T, handler http.HandlerFunc, fetch engine.FetchFunc) edge {
+	t.Helper()
+
+	return startSite(t, config.Site{}, handler, fetch)
+}
+
+// startSite aceita as opções do site; host e origem são preenchidos aqui.
+func startSite(t *testing.T, site config.Site, handler http.HandlerFunc, fetch engine.FetchFunc) edge {
 	t.Helper()
 
 	fetches := &atomic.Int64{}
@@ -33,7 +46,9 @@ func start(t *testing.T, handler http.HandlerFunc, fetch engine.FetchFunc) edge 
 	}))
 	t.Cleanup(upstream.Close)
 
-	sites := []config.Site{{Hosts: []string{"site.test"}, Origin: upstream.URL}}
+	site.Hosts = []string{"site.test"}
+	site.Origin = upstream.URL
+	sites := []config.Site{site}
 
 	if fetch == nil {
 		transport, err := origin.NewTransport(sites[0])
@@ -64,7 +79,13 @@ func start(t *testing.T, handler http.HandlerFunc, fetch engine.FetchFunc) edge 
 func (e edge) get(t *testing.T, path string, headers ...string) (*http.Response, string) {
 	t.Helper()
 
-	req, err := http.NewRequest(http.MethodGet, e.url+path, nil)
+	return e.send(t, http.MethodGet, path, headers...)
+}
+
+func (e edge) send(t *testing.T, method, path string, headers ...string) (*http.Response, string) {
+	t.Helper()
+
+	req, err := http.NewRequest(method, e.url+path, nil)
 
 	if err != nil {
 		t.Fatal(err)
@@ -82,7 +103,7 @@ func (e edge) get(t *testing.T, path string, headers ...string) (*http.Response,
 		req.Header.Set(headers[i], headers[i+1])
 	}
 
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := client.Do(req)
 
 	if err != nil {
 		t.Fatal(err)
@@ -238,7 +259,6 @@ func TestE2ENeverShared(t *testing.T) {
 		{"already stale", []string{"Age", "120"}, nil, nil},
 		{"set-cookie", []string{"Set-Cookie", "sessao=1"}, nil, nil},
 		{"vary star", []string{"Vary", "*"}, nil, nil},
-		{"vary on a header not sent to origin", []string{"Vary", "Sec-CH-UA"}, []string{"Sec-CH-UA", "x"}, nil},
 		{"authorization is not stored", nil, bearer, nil},
 		{"request no-store", nil, noStore, nil},
 	}
@@ -309,7 +329,7 @@ func TestE2ETruncatedBodyNotStored(t *testing.T) {
 	for range 2 {
 		req, _ := http.NewRequest(http.MethodGet, e.url, nil)
 		req.Host = "site.test"
-		resp, err := http.DefaultClient.Do(req)
+		resp, err := client.Do(req)
 
 		if err != nil {
 			continue
@@ -343,7 +363,7 @@ func TestE2EPostBypass(t *testing.T) {
 		req.Header.Set("X-Forwarded-Host", "evil.test")
 		req.Header.Set("X-Original-Url", "/admin")
 
-		resp, err := http.DefaultClient.Do(req)
+		resp, err := client.Do(req)
 
 		if err != nil {
 			t.Fatal(err)

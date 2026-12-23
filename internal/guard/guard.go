@@ -90,7 +90,7 @@ func (g *Guard) Admit(r *http.Request) Admission {
 	// RequestURI é o mesmo que o transporte escreve para a origem: chave e alvo nunca divergem.
 	admission := Admission{Site: site, Verdict: Cache, Key: scheme + "://" + host + r.URL.RequestURI()}
 
-	if reason := bypassReason(r); reason != "" {
+	if reason := bypassReason(r, site); reason != "" {
 		admission.Verdict = Bypass
 		admission.Reason = reason
 
@@ -129,7 +129,9 @@ func escapeUnsafe(target string) string {
 	return escaped.String()
 }
 
-func bypassReason(r *http.Request) string {
+func bypassReason(r *http.Request, site *config.Site) string {
+	noStore := strings.Contains(strings.ToLower(strings.Join(r.Header.Values("Cache-Control"), ",")), "no-store")
+
 	switch {
 	case r.Method != http.MethodGet && r.Method != http.MethodHead:
 		return "method"
@@ -137,7 +139,7 @@ func bypassReason(r *http.Request) string {
 		return "body"
 	case r.Header.Get("Upgrade") != "":
 		return "upgrade"
-	case strings.Contains(strings.ToLower(strings.Join(r.Header.Values("Cache-Control"), ",")), "no-store"):
+	case noStore && !site.IgnoreClientCacheControl:
 		return "no-store"
 	}
 
