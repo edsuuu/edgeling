@@ -14,6 +14,7 @@ import (
 	"maps"
 	"net/http"
 	"os"
+	"path/filepath"
 	"slices"
 	"sync"
 	"time"
@@ -124,7 +125,9 @@ func (s *Store) Get(variant string) (Meta, *os.File, bool) {
 	}
 
 	meta := found.meta
-	file, err := s.root.Open(objectName(variant) + ".body")
+	// Um open só, sem os.Root, que abre um nível por vez e levava metade do processador de um acerto. O nome é um
+	// SHA-256 calculado aqui: não há o que escapar do diretório.
+	file, err := os.Open(filepath.Join(s.root.Name(), objectName(variant)+".body"))
 
 	if err == nil {
 		info, statErr := file.Stat()
