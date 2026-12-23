@@ -5,7 +5,11 @@ import (
 	"context"
 	"crypto/sha256"
 	"fmt"
+	"io"
+	"net"
 	"net/http"
+	"net/http/httptest"
+	"net/http/httptrace"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -406,6 +410,148 @@ func TestUnsafeMethodInvalidatesFlight(t *testing.T) {
 
 				if got := e.get(headers...); string(got.body) != "novo" || !strings.HasPrefix(got.header.Get("Cache-Status"), "borda; hit") {
 					t.Errorf("the cache kept %q, Cache-Status = %q", got.body, got.header.Get("Cache-Status"))
+				}
+			})
+		})
+	}
+}
+
+var protocols = map[string]string{"HTTP/1.1": "http://site.test/", "HTTP/2.0": "https://site.test/"}
+
+// serve põe a borda num servidor HTTP de verdade, em memória. A rede guarda só 64 KB para quem não lê.
+func (e *edge) serve(t *testing.T) *http.Client {
+	server := httptest.NewTestServer(t, e)
+	server.EnableHTTP2 = true
+	client := server.Client()
+	transport := client.Transport.(*http.Transport)
+	dial := transport.DialContext
+
+	transport.DialContext = func(ctx context.Context, network, address string) (net.Conn, error) {
+		conn, err := dial(ctx, network, address)
+
+		if err == nil {
+			conn.(interface{ SetReadBufferSize(int) }).SetReadBufferSize(64 << 10)
+		}
+
+		return conn, err
+	}
+
+	return client
+}
+
+// pause é um corpo vazio que demora: dá tempo de todos entrarem na busca antes do primeiro byte.
+type pause time.Duration
+
+func (p pause) Read([]byte) (int, error) {
+	time.Sleep(time.Duration(p))
+
+	return 0, io.EOF
+}
+
+// Quem para de ler no meio de um corpo que segue pela memória cai, e os outros recebem tudo.
+func TestCoalesceStalledClientReleasesOthers(t *testing.T) {
+	limits := map[string]struct{ maxBytes, maxObject int64 }{
+		"max_object_size": {1 << 20, 100 << 10},
+		"full disk":       {100 << 10, 0},
+	}
+
+	for protocol, url := range protocols {
+		for name, limit := range limits {
+			t.Run(protocol+" "+name, func(t *testing.T) {
+				synctest.Test(t, func(t *testing.T) {
+					// Acima dos 4 MB que o cliente HTTP/2 do Go aceita sem ninguém ler.
+					const size = 8 << 20
+
+					e := newEdge(t, config.Site{}, limit.maxBytes, func(*http.Request) (*http.Response, error) {
+						time.Sleep(time.Second)
+						body := io.MultiReader(pause(time.Second), bytes.NewReader(make([]byte, size)))
+
+						return stream(io.NopCloser(body), "Cache-Control", "max-age=60"), nil
+					})
+					e.MaxObjectSize = limit.maxObject
+					client := e.serve(t)
+					stalled := make(chan *http.Response, 1)
+
+					go func() {
+						resp, err := client.Get(url)
+
+						if err != nil {
+							t.Error(err)
+						}
+
+						stalled <- resp
+					}()
+
+					synctest.Wait()
+
+					ctx, cancel := context.WithTimeout(t.Context(), 10*time.Minute)
+					defer cancel()
+
+					started := time.Now()
+					req, _ := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+					resp, err := client.Do(req)
+
+					if err != nil {
+						t.Fatal(err)
+					}
+
+					defer resp.Body.Close()
+
+					read, err := io.Copy(io.Discard, resp.Body)
+
+					if err != nil || read != size || resp.Proto != protocol {
+						t.Errorf("proto = %s, read = %d of %d, err = %v", resp.Proto, read, size, err)
+					}
+
+					if elapsed := time.Since(started); elapsed > 2*time.Minute {
+						t.Errorf("elapsed = %s", elapsed)
+					}
+
+					e.expectFetches(t, 1)
+
+					slow := <-stalled
+					defer slow.Body.Close()
+
+					if read, err := io.Copy(io.Discard, slow.Body); err == nil || read == size {
+						t.Errorf("stalled client: read = %d, err = %v", read, err)
+					}
+				})
+			})
+		}
+	}
+}
+
+// O prazo é de quem recebe: origem que pausa mais que ele não corta a resposta, nem a conexão reaproveitada depois.
+func TestOriginPauseKeepsClient(t *testing.T) {
+	for protocol, url := range protocols {
+		t.Run(protocol, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				e := newEdge(t, config.Site{}, 1<<20, func(req *http.Request) (*http.Response, error) {
+					return stream(slow(req.Context(), []byte("pedaco "), 3, 5*time.Minute, nil), "Cache-Control", "private"), nil
+				})
+				client := e.serve(t)
+
+				for _, reused := range []bool{false, true} {
+					trace := &httptrace.ClientTrace{GotConn: func(info httptrace.GotConnInfo) {
+						if info.Reused != reused {
+							t.Errorf("reused = %v, want %v", info.Reused, reused)
+						}
+					}}
+					req, _ := http.NewRequestWithContext(httptrace.WithClientTrace(t.Context(), trace), http.MethodGet, url, nil)
+					resp, err := client.Do(req)
+
+					if err != nil {
+						t.Fatal(err)
+					}
+
+					body, err := io.ReadAll(resp.Body)
+					resp.Body.Close()
+
+					if err != nil || string(body) != "pedaco pedaco pedaco " || resp.Proto != protocol {
+						t.Errorf("proto = %s, body = %q, err = %v", resp.Proto, body, err)
+					}
+
+					time.Sleep(5 * time.Minute)
 				}
 			})
 		})

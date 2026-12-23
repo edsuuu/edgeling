@@ -21,7 +21,8 @@ import (
 )
 
 // bodyTimeout é quanto a origem pode ficar sem mandar nada no meio de um corpo que está sendo gravado. O voo não
-// depende de nenhum cliente, então sem este limite uma origem parada prenderia todos os que chegassem depois.
+// depende de nenhum cliente, então sem este limite uma origem parada prenderia todos os que chegassem depois. É também
+// quanto um cliente pode levar para receber um pedaço, porque os outros da mesma busca podem estar esperando por ele.
 const bodyTimeout = 60 * time.Second
 
 // exchange é uma requisição que pode ser atendida pelo cache. w é nil na revalidação em segundo plano.

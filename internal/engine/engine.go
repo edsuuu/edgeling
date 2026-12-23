@@ -408,7 +408,8 @@ func setAge(header http.Header, meta store.Meta) {
 	header.Set("Age", strconv.Itoa(int(age.Seconds())))
 }
 
-// stream entrega o corpo à medida que ele chega.
+// stream entrega o corpo à medida que ele chega. Outros podem depender do ritmo deste cliente (ver store.Writer.Relay),
+// então o que passar de bodyTimeout sem receber um pedaço é cortado.
 func stream(w http.ResponseWriter, status int, header http.Header, cacheStatus string, body io.Reader) {
 	writeHeader(w.Header(), header, cacheStatus)
 	w.WriteHeader(status)
@@ -420,19 +421,23 @@ func stream(w http.ResponseWriter, status int, header http.Header, cacheStatus s
 
 	for {
 		read, readErr := body.Read(buffer)
+		sent += int64(read)
 
 		// Em HTTP/2, 204 e 304 recusam até uma escrita vazia.
 		if read > 0 {
+			controller.SetWriteDeadline(time.Now().Add(bodyTimeout))
+
 			if _, err := w.Write(buffer[:read]); err != nil {
 				panic(http.ErrAbortHandler)
 			}
-		}
 
-		sent += int64(read)
+			// O fim do corpo sai junto com o fim da requisição: quem recebeu tudo já encontra as métricas somadas.
+			if strconv.FormatInt(sent, 10) != length {
+				controller.Flush()
+			}
 
-		// O fim do corpo sai junto com o fim da requisição: quem recebeu tudo já encontra as métricas somadas.
-		if read > 0 && strconv.FormatInt(sent, 10) != length {
-			controller.Flush()
+			// Em HTTP/2 o prazo vencido derruba a resposta mesmo sem escrita pendente, e a origem pode estar em pausa.
+			controller.SetWriteDeadline(time.Time{})
 		}
 
 		if errors.Is(readErr, io.EOF) {

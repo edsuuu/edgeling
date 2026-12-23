@@ -138,7 +138,8 @@ func (w *Writer) Write(p []byte) (int, error) {
 }
 
 // Relay entrega um pedaço pela memória a quem já está lendo e espera todos o receberem. O objeto deixa de ser gravado.
-// ponytail: o leitor mais lento segura os outros. Se isso incomodar, dar um prazo a ele e fechar os atrasados.
+// ponytail: o leitor mais lento dita o ritmo dos outros, e quem lê precisa ter prazo próprio, como o de engine.stream.
+// Se isso incomodar, exigir uma velocidade mínima e fechar os atrasados.
 func (w *Writer) Relay(p []byte) error {
 	w.Discard()
 
