@@ -229,3 +229,16 @@ Substitui as pendências da T1 sobre invalidação por método, `Cache-Control` 
 - Uma resposta de erro sem prazo não é dividida: com a origem respondendo `503`, cada cliente que esperava faz a própria busca.
 - Origem que manda `Transfer-Encoding` desconhecido recebe `502`.
 - Data no formato antigo (RFC 850) com ano de dois dígitos segue a regra do Go: `70` é 1970.
+
+### Revisão da T3
+
+O revisor reprovou dois pontos. Os dois foram reproduzidos e procedem.
+
+- **`204` em HTTP/2.** O laço de entrega fazia uma escrita vazia, que o HTTP/2 do Go recusa em `204` e `304`, e a borda cortava a conexão. Só a primeira entrega falhava: o acerto guardado usa outro caminho e respondia `204`. `TestNoContentOverHTTP2` cobre `GET` e `HEAD`, com e sem prazo.
+- **Um pedido com credencial apagava o objeto de todos.** A regra nova está em `arquitetura.md`, "Quando o objeto sai". Ela vai além da correção sugerida, que ainda deixava três caminhos com o mesmo efeito, todos reproduzidos: `401` com `no-cache` sobre objeto `public`, `304` com `private` em resposta a uma credencial, e cookie com `no-cache` que recebe `Set-Cookie`.
+- **Achado a mais, com o mesmo gatilho:** a recusa a uma credencial marcava a URL como indivisível para todos por 10 s. A revalidação em segundo plano parava e a leva seguinte ia inteira à origem (10 clientes, 10 buscas). A marca de quem manda `Authorization` agora é separada.
+
+Limites que ficam:
+
+- Quem recarrega com `no-cache` e recebe da origem um `404` ou um `private` sem prazo não tira o objeto dos outros antes de ele vencer. Para isso existe o purge (T5).
+- Um pedido sem `Authorization` que a origem recuse por cookie ou `User-Agent` ainda marca a URL por 10 s, e apaga o objeto se ele já venceu. Custa buscas a mais, não conteúdo errado. A origem que responde diferente por esses cabeçalhos precisa declarar `Vary`.
