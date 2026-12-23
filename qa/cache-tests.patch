@@ -1,0 +1,66 @@
+diff --git a/test-engine/client/fetching.mjs b/test-engine/client/fetching.mjs
+index 4ecf873..693a710 100644
+--- a/test-engine/client/fetching.mjs
++++ b/test-engine/client/fetching.mjs
+@@ -20,14 +20,12 @@ export function init (idx, reqConfig, prevResp) {
+       }
+     }
+   }
+-  if ('name' in reqConfig) init.headers.push(['Test-Name', reqConfig.name])
+   if ('request_body' in reqConfig) init.body = reqConfig.request_body
+   if ('mode' in reqConfig) init.mode = reqConfig.mode
+   if ('credentials' in reqConfig) init.credentials = reqConfig.credentials
+   if ('cache' in reqConfig) init.cache = reqConfig.cache
+   if ('redirect' in reqConfig) init.redirect = reqConfig.redirect
+-  init.headers.push(['Test-ID', reqConfig.id])
+-  init.headers.push(['Req-Num', (idx + 1).toString()])
++  init.headers.push(['User-Agent', `cache-tests/${reqConfig.id}/${idx + 1}`])
+   return init
+ }
+ 
+diff --git a/test-engine/client/test.mjs b/test-engine/client/test.mjs
+index 0df16ab..0ccba42 100644
+--- a/test-engine/client/test.mjs
++++ b/test-engine/client/test.mjs
+@@ -56,6 +56,8 @@ export async function makeTest (test) {
+         if (fetchOptions.length) traceEntry.reqOptions = Object.fromEntries(fetchOptions.map(name => [name, init[name]]))
+         if ('response_pause' in reqConfig) traceEntry.delay = reqConfig.response_pause
+         trace.client[idx] = traceEntry
++        // O fetch do Node pode trazer um undici de outra versão, que não aceita o Agent importado acima.
++        const { fetch } = init.dispatcher ? await import('undici') : globalThis
+         return fetch(url, init)
+           .then(response => {
+             responses.push(response)
+diff --git a/test-engine/server/handle-test.mjs b/test-engine/server/handle-test.mjs
+index 5805321..69646d7 100644
+--- a/test-engine/server/handle-test.mjs
++++ b/test-engine/server/handle-test.mjs
+@@ -17,7 +17,7 @@ export default function handleTest (pathSegs, request, response) {
+ 
+   const serverState = stash.get(uuid) || []
+   const srvReqNum = serverState.length + 1
+-  const cliReqNum = parseInt(request.headers['req-num'])
++  const cliReqNum = parseInt(request.headers['user-agent'].split('/')[2])
+   const reqNum = cliReqNum || srvReqNum
+   const reqConfig = requests[reqNum - 1]
+ 
+@@ -37,7 +37,7 @@ export default function handleTest (pathSegs, request, response) {
+ 
+ function continueHandleTest (uuid, request, response, requests, serverState) {
+   const srvReqNum = serverState.length + 1
+-  const cliReqNum = parseInt(request.headers['req-num'])
++  const cliReqNum = parseInt(request.headers['user-agent'].split('/')[2])
+   const reqNum = cliReqNum || srvReqNum
+   const reqConfig = requests[reqNum - 1]
+   const previousConfig = requests[reqNum - 2]
+diff --git a/test-engine/server/server.mjs b/test-engine/server/server.mjs
+index 69b3a4b..d1c72f5 100644
+--- a/test-engine/server/server.mjs
++++ b/test-engine/server/server.mjs
+@@ -59,5 +59,5 @@ await new Promise((resolve, reject) => {
+ 
+   server.once('listening', onListening)
+   server.once('error', reject)
+-  server.listen(port)
++  server.listen(port, '127.0.0.1')
+ })
