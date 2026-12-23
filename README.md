@@ -48,7 +48,7 @@ dir = "cache"
 hosts = ["exemplo.test"]
 origin = "http://127.0.0.1:4150"
 TOML
-openssl rand -hex 32 > admin.token
+(umask 077; openssl rand -hex 32 > admin.token)
 ```
 
 4. Confira o arquivo e suba a borda.
@@ -205,6 +205,7 @@ Rede e origem:
 
 Cluster:
 
+- Resposta que já começou a vir do nó dono é cortada se ele cair: o cliente precisa pedir de novo. Quem estava ligado direto ao nó que caiu também.
 - Nó que reinicia num cluster com escritas pode voltar com o cache frio.
 - Se todos os nós que sabem de uma escrita estiverem fora quando um ausente voltar, ele serve o antigo até um deles voltar ou o prazo acabar. Rode `borda purge --all` no nó que voltou.
 - Nó isolado que continua recebendo clientes serve o que tem até a rede voltar.
@@ -214,7 +215,7 @@ Fora da v1: HTTP/3, compressão ou transformação na borda, WAF e limite de tax
 
 ### O que ainda não foi testado
 
-- A unidade systemd e o `install.sh` em Linux de verdade (o CI tem um job para isso, que ainda não rodou).
+- A unidade systemd e o `install.sh` em Linux de verdade fora do job do CI.
 - Let's Encrypt real e renovação de certificado (o ACME foi testado contra o Pebble local).
 - Nós em máquinas ou redes diferentes, IPv6 entre nós, queda de energia e partição de rede.
 - Os workflows deste repositório no GitHub.

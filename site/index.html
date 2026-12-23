@@ -132,8 +132,8 @@ origin = "http://127.0.0.1:3000"</pre>
         <section class="faixa" id="nos" aria-labelledby="t-nos">
             <div class="largura lado">
                 <div>
-                    <h2 id="t-nos">Três nós, um cai, ninguém vê</h2>
-                    <p>Os nós dividem o cache por hash e conversam por TLS mútuo. Um purge ou um <code>POST</code> em qualquer um vale em todos, inclusive em quem estava fora.</p>
+                    <h2 id="t-nos">Três nós, um cai, os outros atendem</h2>
+                    <p>Os nós dividem o cache por hash e conversam por TLS mútuo. Um purge ou um <code>POST</code> em qualquer um vale em todos, e quem estava fora se atualiza ao voltar a falar com os outros.</p>
                     <p>A saída inteira de <code>scripts/cluster-demo.sh</code>: três processos na mesma máquina, o dono do objeto morto com <code>kill -9</code> no meio de 200 pedidos.</p>
                 </div>
                 <pre aria-label="Saída do script de demonstração do cluster">compilando a borda...
