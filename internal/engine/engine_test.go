@@ -22,6 +22,7 @@ import (
 	"github.com/edsuuu/borda/internal/engine"
 	"github.com/edsuuu/borda/internal/guard"
 	"github.com/edsuuu/borda/internal/metrics"
+	"github.com/edsuuu/borda/internal/purge"
 	"github.com/edsuuu/borda/internal/store"
 )
 
@@ -29,6 +30,7 @@ type edge struct {
 	*engine.Engine
 	dir     string
 	objects *store.Store
+	marks   *purge.Marks
 	fetches atomic.Int64
 }
 
@@ -46,7 +48,13 @@ func newEdge(t *testing.T, site config.Site, maxBytes int64, answer func(*http.R
 	}
 
 	e.objects = objects
-	e.Engine = engine.New(objects, guard.New([]config.Site{site}), metrics.New(), func(_ *config.Site, req *http.Request) (*http.Response, error) {
+	e.marks, err = purge.Open(e.dir)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	e.Engine = engine.New(objects, guard.New([]config.Site{site}), e.marks, metrics.New(), func(_ *config.Site, req *http.Request) (*http.Response, error) {
 		e.fetches.Add(1)
 
 		return answer(req)

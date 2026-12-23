@@ -6,11 +6,21 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/edsuuu/borda/internal/guard"
 	"github.com/edsuuu/borda/internal/metrics"
+	"github.com/edsuuu/borda/internal/purge"
 )
 
-func New(registry *metrics.Registry) http.Handler {
+// New monta as rotas. token vazio deixa o purge recusando todos.
+func New(registry *metrics.Registry, g *guard.Guard, marks *purge.Marks, token string) http.Handler {
 	mux := http.NewServeMux()
+
+	mux.Handle("POST /purge", &purger{
+		guard:  g,
+		marks:  marks,
+		token:  token,
+		purges: registry.Counter("borda_purges_total", "Purges aplicados, por tipo.", "kind"),
+	})
 
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		io.WriteString(w, "ok\n")

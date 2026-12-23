@@ -32,6 +32,10 @@ type exchange struct {
 
 	// honorClient vira false depois de esperar por outra busca: ela já atendeu o no-cache do cliente.
 	honorClient bool
+
+	// arrived é o carimbo da chegada, anterior a qualquer leitura do cache: purge feito antes dele vale para este
+	// cliente, mesmo numa busca já em curso.
+	arrived uint64
 }
 
 // lookup é o que o cache sabe sobre uma requisição.
@@ -82,7 +86,7 @@ func (l *lookup) forward() string {
 }
 
 func (e *Engine) cached(w http.ResponseWriter, r *http.Request, admission guard.Admission) string {
-	x := &exchange{w: w, r: r, admission: admission, honorClient: !admission.Site.IgnoreClientCacheControl}
+	x := &exchange{w: w, r: r, admission: admission, honorClient: !admission.Site.IgnoreClientCacheControl, arrived: e.marks.Stamp()}
 
 	for {
 		if result, done := e.attempt(x); done {
@@ -175,12 +179,30 @@ func (e *Engine) lookup(x *exchange) (*lookup, error) {
 		}
 
 		found.variant = rfc9111.VariantKey(x.admission.Key, names, out.Header)
-		found.meta, found.body, _ = e.store.Get(found.variant)
+		e.load(x, found)
 	}
 
 	found.verdict = rfc9111.Decide(x.r.Header, x.honorClient, storedOf(found.meta), time.Now())
 
 	return found, nil
+}
+
+// load põe em found o objeto guardado. O purgado não existe: não serve, não cobre falha e não é revalidado.
+func (e *Engine) load(x *exchange, found *lookup) {
+	meta, body, ok := e.store.Get(found.variant)
+
+	if !ok {
+		return
+	}
+
+	if !e.marks.Valid(x.admission.Key, meta.Tags, meta.Stamp) {
+		body.Close()
+		e.store.Delete(found.variant)
+
+		return
+	}
+
+	found.meta, found.body = meta, body
 }
 
 // lead busca em nome de todos os que pedirem a mesma variante enquanto isso.
@@ -235,6 +257,12 @@ func (e *Engine) follow(x *exchange, found *lookup, f *flight) (result string, d
 // tail lê o corpo que outro cliente mandou buscar, enquanto ele é gravado.
 func (e *Engine) tail(x *exchange, found *lookup, f *flight) (result string, done bool) {
 	meta := f.landing.meta
+
+	// A busca começou antes de este cliente chegar e um purge a alcança, o que só agora as tags mostraram.
+	if meta.Stamp < x.arrived && !e.marks.Valid(x.admission.Key, meta.Tags, meta.Stamp) {
+		return "", false
+	}
+
 	names := keyedNames(x.admission.Site, meta.VaryNames)
 	out, err := origin.NewRequest(x.r.Context(), x.r, x.admission.Site, names)
 
@@ -287,7 +315,7 @@ func (e *Engine) refresh(x *exchange, variant string) {
 	r := x.r.Clone(context.WithoutCancel(x.r.Context()))
 	r.Method = http.MethodGet
 	r.Header.Del("Range")
-	background := &exchange{r: r, admission: x.admission}
+	background := &exchange{r: r, admission: x.admission, arrived: x.arrived}
 
 	go func() {
 		found, err := e.lookup(background)
@@ -369,6 +397,7 @@ type answer struct {
 	header    http.Header // do objeto: os da resposta, ou os guardados e atualizados pelo 304
 	names     []string    // entram na chave, além de Origin e forward_headers
 	requested time.Time
+	stamp     uint64
 	refreshed bool
 	storable  bool
 }
@@ -398,6 +427,10 @@ func (e *Engine) fetch(x *exchange, found *lookup, f *flight) (landed landing) {
 		keep = context.AfterFunc(x.r.Context(), cancel)
 	}
 
+	// O carimbo é o do começo da busca: purge que chegue durante ela a invalida.
+	stamp := e.marks.Stamp()
+	e.flights.started(f, stamp)
+
 	reply, err := e.ask(ctx, x, found)
 
 	if err != nil {
@@ -406,6 +439,7 @@ func (e *Engine) fetch(x *exchange, found *lookup, f *flight) (landed landing) {
 		return landed
 	}
 
+	reply.stamp = stamp
 	status := reply.resp.StatusCode
 
 	if serverFailure(status) && found.coversFailure() {
@@ -450,7 +484,9 @@ func (e *Engine) renew(landed *landing, x *exchange, found *lookup, reply *answe
 	meta.Tags = rfc9111.Tags(reply.header)
 	meta.RequestTime = reply.requested
 	meta.ResponseTime = time.Now()
-	meta.Stamp = uint64(reply.requested.UnixNano())
+	// O corpo é o que já existia, lido como válido depois da chegada do cliente. Com o carimbo da busca, um purge
+	// entre a leitura e a ida à origem deixaria o 304 ressuscitá-lo.
+	meta.Stamp = x.arrived
 
 	landed.refreshed = true
 	landed.meta = meta
@@ -484,7 +520,7 @@ func (e *Engine) record(ctx context.Context, cancel context.CancelFunc, landed *
 		Tags:         rfc9111.Tags(reply.header),
 		RequestTime:  reply.requested,
 		ResponseTime: time.Now(),
-		Stamp:        uint64(reply.requested.UnixNano()),
+		Stamp:        reply.stamp,
 		Size:         max(reply.resp.ContentLength, 0),
 	}
 	writer, err := e.store.Begin(meta)
@@ -502,7 +538,7 @@ func (e *Engine) record(ctx context.Context, cancel context.CancelFunc, landed *
 
 	// Nesta ordem: quem chega e já não acha o voo na chave antiga encontra os nomes para montar a nova.
 	e.store.LearnVary(meta.Primary, meta.VaryNames)
-	e.flights.attach(f, writer, meta.Variant)
+	e.flights.attach(f, writer, meta.Variant, meta.Tags)
 
 	go e.receive(ctx, cancel, f, reply.resp, writer)
 

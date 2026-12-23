@@ -12,6 +12,8 @@ var version = "dev"
 const usage = `uso:
   borda run -c borda.toml     sobe o serviço
   borda check -c borda.toml   valida a configuração
+  borda purge -c borda.toml --url U | --tag T | --prefix P | --all
+                              invalida o cache do serviço que está no ar
   borda version               mostra a versão`
 
 func main() {
@@ -31,6 +33,8 @@ func dispatch(args []string) error {
 		return run(args[1:])
 	case "check":
 		return check(args[1:])
+	case "purge":
+		return purgeCommand(args[1:])
 	case "version":
 		fmt.Println("borda", version)
 

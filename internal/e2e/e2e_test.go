@@ -8,11 +8,13 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/edsuuu/borda/internal/admin"
 	"github.com/edsuuu/borda/internal/config"
 	"github.com/edsuuu/borda/internal/engine"
 	"github.com/edsuuu/borda/internal/guard"
 	"github.com/edsuuu/borda/internal/metrics"
 	"github.com/edsuuu/borda/internal/origin"
+	"github.com/edsuuu/borda/internal/purge"
 	"github.com/edsuuu/borda/internal/store"
 )
 
@@ -20,6 +22,9 @@ type edge struct {
 	url      string
 	client   *http.Client
 	engine   *engine.Engine
+	guard    *guard.Guard
+	marks    *purge.Marks
+	admin    http.Handler // a API do listener de admin, com purgeToken
 	registry *metrics.Registry
 	fetches  *atomic.Int64
 }
@@ -64,18 +69,29 @@ func startSite(t *testing.T, site config.Site, handler http.HandlerFunc, fetch e
 		}
 	}
 
-	objects, err := store.Open(t.TempDir(), 1<<20)
+	dir := t.TempDir()
+	objects, err := store.Open(dir, 1<<20)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	marks, err := purge.Open(dir)
 
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	registry := metrics.New()
-	front := engine.New(objects, guard.New(sites), registry, fetch)
+	admission := guard.New(sites)
+	front := engine.New(objects, admission, marks, registry, fetch)
 	server := httptest.NewServer(front)
 	t.Cleanup(server.Close)
 
-	return edge{url: server.URL, client: client, engine: front, registry: registry, fetches: fetches}
+	return edge{
+		url: server.URL, client: client, engine: front, guard: admission, marks: marks, registry: registry, fetches: fetches,
+		admin: admin.New(registry, admission, marks, purgeToken),
+	}
 }
 
 // overHTTP2 atende a mesma borda em TLS com HTTP/2, como todo navegador a encontra.

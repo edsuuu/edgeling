@@ -18,6 +18,7 @@ import (
 	"github.com/edsuuu/borda/internal/guard"
 	"github.com/edsuuu/borda/internal/metrics"
 	"github.com/edsuuu/borda/internal/origin"
+	"github.com/edsuuu/borda/internal/purge"
 	"github.com/edsuuu/borda/internal/serve"
 	"github.com/edsuuu/borda/internal/store"
 )
@@ -90,18 +91,32 @@ func wire(path string, cfg *config.Config) (public, administration http.Handler,
 		return nil, nil, nil, err
 	}
 
+	marks, err := purge.Open(cfg.Cache.Dir)
+
+	if err != nil {
+		return nil, nil, nil, err
+	}
+
+	token, err := adminToken(cfg.Server.AdminTokenFile)
+
+	if err != nil {
+		return nil, nil, nil, err
+	}
+
 	transports, err := newTransports(cfg.Sites)
 
 	if err != nil {
 		return nil, nil, nil, err
 	}
 
+	warnOrigins(cfg.Sites)
+
 	var live atomic.Pointer[map[string]http.RoundTripper]
 	live.Store(&transports)
 
 	admission := guard.New(cfg.Sites)
 	registry := metrics.New()
-	handler := engine.New(objects, admission, registry, func(site *config.Site, req *http.Request) (*http.Response, error) {
+	handler := engine.New(objects, admission, marks, registry, func(site *config.Site, req *http.Request) (*http.Response, error) {
 		transport, found := (*live.Load())[site.Hosts[0]]
 
 		if !found {
@@ -129,6 +144,8 @@ func wire(path string, cfg *config.Config) (public, administration http.Handler,
 			return nil, nil, err
 		}
 
+		warnOrigins(next.Sites)
+
 		return next, func() {
 			previous := live.Swap(&transports)
 			admission.Swap(next.Sites)
@@ -141,5 +158,11 @@ func wire(path string, cfg *config.Config) (public, administration http.Handler,
 		}, nil
 	}
 
-	return handler, admin.New(registry), reload, nil
+	return handler, admin.New(registry, admission, marks, token), reload, nil
+}
+
+func warnOrigins(sites []config.Site) {
+	for _, warning := range originWarnings(sites) {
+		slog.Warn(warning)
+	}
 }

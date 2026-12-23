@@ -27,9 +27,11 @@ type flight struct {
 	ready   chan struct{}
 	landing landing
 
-	// Protegidos por flights.mutex.
+	// Protegidos por flights.mutex. stamp é zero enquanto a busca não começou; tags, até os cabeçalhos chegarem.
 	writer *store.Writer
 	doomed bool
+	stamp  uint64
+	tags   []string
 }
 
 // landing é o que a busca trouxe. resp e body são só de quem buscou; o resto serve também a quem esperou.
@@ -55,10 +57,13 @@ type flights struct {
 	active map[*flight]struct{}
 	shared map[string]*flight
 	alone  map[string]time.Time
+
+	// valid é a regra de purge: diz se o que começou em stamp ainda pode ser usado.
+	valid func(primary string, tags []string, stamp uint64) bool
 }
 
-func newFlights() *flights {
-	return &flights{active: map[*flight]struct{}{}, shared: map[string]*flight{}, alone: map[string]time.Time{}}
+func newFlights(valid func(primary string, tags []string, stamp uint64) bool) *flights {
+	return &flights{active: map[*flight]struct{}{}, shared: map[string]*flight{}, alone: map[string]time.Time{}, valid: valid}
 }
 
 // join entra na busca da variante ou abre uma. f nil: há marca em aloneKey, e cada um busca a sua resposta.
@@ -74,7 +79,8 @@ func (fs *flights) join(primary, variant, aloneKey string) (f *flight, leader bo
 		delete(fs.alone, aloneKey)
 	}
 
-	if f, found := fs.shared[variant]; found {
+	// Quem chega depois de um purge não entra numa busca anterior a ele.
+	if f, found := fs.shared[variant]; found && (f.stamp == 0 || fs.valid(primary, f.tags, f.stamp)) {
 		return f, false
 	}
 
@@ -99,12 +105,21 @@ func (fs *flights) add(primary, variant string) *flight {
 	return f
 }
 
+// started anota o carimbo da busca, antes de ela ir à origem.
+func (fs *flights) started(f *flight, stamp uint64) {
+	fs.mutex.Lock()
+	defer fs.mutex.Unlock()
+
+	f.stamp = stamp
+}
+
 // attach liga a gravação ao voo e o muda para a chave que o Vary revelou, para quem chega agora achá-lo.
-func (fs *flights) attach(f *flight, writer *store.Writer, variant string) {
+func (fs *flights) attach(f *flight, writer *store.Writer, variant string, tags []string) {
 	fs.mutex.Lock()
 	defer fs.mutex.Unlock()
 
 	f.writer = writer
+	f.tags = tags
 
 	if f.doomed {
 		writer.Discard()

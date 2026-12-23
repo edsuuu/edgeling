@@ -1,8 +1,14 @@
 package main
 
 import (
+	"context"
 	"fmt"
+	"net"
+	"net/netip"
+	"time"
 
+	"github.com/edsuuu/borda/internal/config"
+	"github.com/edsuuu/borda/internal/origin"
 	"github.com/edsuuu/borda/internal/serve"
 )
 
@@ -18,11 +24,39 @@ func check(args []string) error {
 		return err
 	}
 
+	if _, err := adminToken(cfg.Server.AdminTokenFile); err != nil {
+		return err
+	}
+
 	if err := serve.Check(cfg); err != nil {
 		return err
+	}
+
+	for _, warning := range originWarnings(cfg.Sites) {
+		fmt.Println("aviso:", warning)
 	}
 
 	fmt.Println("configuração válida:", path)
 
 	return nil
+}
+
+// originWarnings resolve cada origem uma vez, para o operador saber antes do primeiro 502.
+func originWarnings(sites []config.Site) []string {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	lookup := func(ctx context.Context, host string) ([]netip.Addr, error) {
+		return net.DefaultResolver.LookupNetIP(ctx, "ip", host)
+	}
+
+	var warnings []string
+
+	for _, site := range sites {
+		if warning := origin.ResolveWarning(ctx, site, lookup); warning != "" {
+			warnings = append(warnings, warning)
+		}
+	}
+
+	return warnings
 }

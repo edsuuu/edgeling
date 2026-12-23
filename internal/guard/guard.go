@@ -4,6 +4,7 @@ package guard
 import (
 	"fmt"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -54,6 +55,27 @@ func (g *Guard) Swap(sites []config.Site) {
 
 func NormalizeHost(host string) string {
 	return config.NormalizeHost(host)
+}
+
+// Known diz se o host é de algum site da configuração.
+func (g *Guard) Known(host string) bool {
+	_, found := (*g.sites.Load())[NormalizeHost(host)]
+
+	return found
+}
+
+// Target devolve o caminho e a query como entram na chave: os mesmos bytes que Admit monta. O purge usa isto para
+// uma URL digitada alcançar o objeto. ok=false: alvo que Admit recusaria.
+func Target(requestURI string) (target string, ok bool) {
+	parsed, err := url.ParseRequestURI(requestURI)
+
+	if err != nil || !validTarget(requestURI) {
+		return "", false
+	}
+
+	parsed.RawPath = escapeUnsafe(requestURI)
+
+	return parsed.RequestURI(), true
 }
 
 // Admit apaga de r os cabeçalhos Borda-*: só valem entre nós. Quem atende o listener do cluster os lê antes.

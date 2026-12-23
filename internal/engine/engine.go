@@ -22,6 +22,7 @@ import (
 	"github.com/edsuuu/borda/internal/guard"
 	"github.com/edsuuu/borda/internal/metrics"
 	"github.com/edsuuu/borda/internal/origin"
+	"github.com/edsuuu/borda/internal/purge"
 	"github.com/edsuuu/borda/internal/rfc9111"
 	"github.com/edsuuu/borda/internal/store"
 )
@@ -34,6 +35,7 @@ type Engine struct {
 
 	store   *store.Store
 	guard   *guard.Guard
+	marks   *purge.Marks
 	origin  FetchFunc
 	flights *flights
 	notify  func(primaries []string)
@@ -46,18 +48,21 @@ type Engine struct {
 	rejected       *metrics.Counter
 	blocked        *metrics.Counter
 	storeErrors    *metrics.Counter
+	evictions      *metrics.Counter
 	storeObjects   *metrics.Gauge
 	storeBytes     *metrics.Gauge
 }
 
 var seconds = []float64{0.001, 0.005, 0.01, 0.05, 0.1, 0.5, 1, 5, 10}
 
-func New(st *store.Store, g *guard.Guard, m *metrics.Registry, fetch FetchFunc) *Engine {
+// New assume st para si: liga a métrica de expulsão nele e adianta o relógio de marks até o que já está guardado.
+func New(st *store.Store, g *guard.Guard, marks *purge.Marks, m *metrics.Registry, fetch FetchFunc) *Engine {
 	e := &Engine{
 		store:          st,
 		guard:          g,
+		marks:          marks,
 		origin:         fetch,
-		flights:        newFlights(),
+		flights:        newFlights(marks.Valid),
 		requests:       m.Counter("borda_requests_total", "Requisições atendidas, por resultado do cache.", "site", "cache"),
 		duration:       m.Histogram("borda_request_duration_seconds", "Tempo para atender a requisição.", seconds),
 		responseBytes:  m.Counter("borda_response_bytes_total", "Bytes de corpo entregues ao cliente.", "site"),
@@ -66,10 +71,13 @@ func New(st *store.Store, g *guard.Guard, m *metrics.Registry, fetch FetchFunc) 
 		rejected:       m.Counter("borda_guard_rejected_total", "Requisições recusadas na entrada.", "reason"),
 		blocked:        m.Counter("borda_origin_blocked_total", "Conexões com a origem recusadas por endereço.", "site"),
 		storeErrors:    m.Counter("borda_store_errors_total", "Falhas ao gravar no cache."),
+		evictions:      m.Counter("borda_store_evictions_total", "Objetos expulsos para abrir espaço."),
 		storeObjects:   m.Gauge("borda_store_objects", "Objetos no cache."),
 		storeBytes:     m.Gauge("borda_store_bytes", "Bytes de corpo no cache."),
 	}
 
+	marks.Observe(st.MaxStamp())
+	st.OnEvict = func() { e.evictions.Inc() }
 	e.measureStore()
 
 	return e

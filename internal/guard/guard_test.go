@@ -159,3 +159,26 @@ func TestHeaderClasses(t *testing.T) {
 		}
 	}
 }
+
+// O purge monta a URL digitada com Target: tem de dar os mesmos bytes que Admit usa na chave.
+func TestTargetMatchesAdmit(t *testing.T) {
+	guard := New([]config.Site{{Hosts: []string{"site.test"}}})
+
+	for _, target := range []string{"/", "//a", "/a%2fb", "/a;x=1", "/a/..%2fb", "/a?b=1&a=2", "/a?", "/a%2fb|c", "/café", `/a?q=\`} {
+		req := httptest.NewRequest(http.MethodGet, "http://site.test/", nil)
+		req.RequestURI = target
+		req.URL, _ = url.ParseRequestURI(target)
+
+		got, ok := Target(target)
+
+		if key := guard.Admit(req).Key; !ok || key != "http://site.test"+got {
+			t.Errorf("%q: key = %q, target = %q %v", target, key, got, ok)
+		}
+	}
+
+	for _, target := range []string{"a", "/a b", `/a\b`, "/%zz"} {
+		if _, ok := Target(target); ok {
+			t.Errorf("%q accepted", target)
+		}
+	}
+}
