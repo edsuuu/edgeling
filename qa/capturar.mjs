@@ -18,7 +18,7 @@ if (casts.length === 0 || !output.endsWith('.mp4')) {
     process.exit(1);
 }
 
-const frames = await mkdtemp('/tmp/borda-quadros-');
+const frames = await mkdtemp('/tmp/edgeling-quadros-');
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 let total = 0;
 

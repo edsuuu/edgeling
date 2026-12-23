@@ -1,6 +1,6 @@
-# borda: arquitetura
+# edgeling: arquitetura
 
-Um binário Go (`borda`), sem banco e sem serviço auxiliar. Go 1.27.5, módulo `github.com/edsuuu/borda`.
+Um binário Go (`edgeling`), sem banco e sem serviço auxiliar. Go 1.27.5, módulo `github.com/edsuuu/edgeling`.
 
 ## Desenho
 
@@ -40,7 +40,7 @@ cluster (mTLS, :9181):  requisições encaminhadas, /cluster/purge, /cluster/pur
 | `internal/admin` | API de purge, `/metrics`, `/healthz`. Recebe do cluster só a função que propaga. | `purge`, `guard`, `metrics` |
 | `internal/metrics` | Contadores, medidores e histogramas com saída em texto Prometheus. | nada |
 | `internal/config` | TOML para struct, com validação. | `BurntSushi/toml` |
-| `cmd/borda` | `run`, `check`, `purge`, `cluster`, `version`. | tudo |
+| `cmd/edgeling` | `run`, `check`, `purge`, `cluster`, `version`. | tudo |
 
 Núcleo de domínio: `rfc9111`, a regra de validade de `purge` e `cluster.Owner`. São funções puras, testadas por tabela. Interface só existe onde há fronteira externa: a busca na origem entra no `engine` como função (`FetchFunc`), o que basta para os testes. `store` é usado direto, com diretório temporário nos testes.
 
@@ -51,11 +51,11 @@ Dependências externas: `github.com/BurntSushi/toml` v1.6.0 e `golang.org/x/cryp
 1. `serve` aceita a conexão. Limites: cabeçalhos até 16 KB, `ReadHeaderTimeout` 10 s, `IdleTimeout` 120 s, TLS mínimo 1.2.
 2. `guard.Admit` normaliza o `Host` (minúsculas, sem porta, sem ponto final) e procura o site. Sem site: `421`. Alvo em forma absoluta para outro host, `CONNECT`, `TRACE`: recusa. Monta a chave primária `esquema://host/caminho?query` com os mesmos bytes que irão para a origem. Veredito `bypass` para método diferente de `GET`/`HEAD`, `GET` com corpo, `Upgrade` e `Cache-Control: no-store` na requisição (este último só sem `ignore_client_cache_control`). Para `GET`/`HEAD`, devolve também os nomes dos cabeçalhos desconhecidos (ver "Cabeçalhos da requisição").
 3. Bypass vai por `httputil.ReverseProxy` com o transporte de `origin`. Nada é lido nem escrito no cache. De `Upgrade`, só `websocket` abre túnel: com `h2c` o cliente falaria direto com a origem, por fora da admissão. Método inseguro com resposta 2xx ou 3xx invalida, antes de responder ao cliente, a URL alvo e, se forem do mesmo host, `Location` e `Content-Location` (§4.4): neste nó e, com cluster, em todos os nós vivos (ver "Invalidação por método").
-4. Veredito `cache` com cluster ligado: `cluster.Route(chave)`. Se o dono é outro nó vivo, a requisição segue por mTLS para ele e a resposta é repassada sem armazenar aqui. O salto leva o IP do cliente em `Borda-Client-IP` e o esquema original em `Borda-Proto`, aceitos só no listener do cluster. Erro de conexão antes do primeiro byte: marca o nó como fora e atende localmente.
+4. Veredito `cache` com cluster ligado: `cluster.Route(chave)`. Se o dono é outro nó vivo, a requisição segue por mTLS para ele e a resposta é repassada sem armazenar aqui. O salto leva o IP do cliente em `Edgeling-Client-IP` e o esquema original em `Edgeling-Proto`, aceitos só no listener do cluster. Erro de conexão antes do primeiro byte: marca o nó como fora e atende localmente.
 5. `engine` consulta `store` pela chave primária e descobre os nomes do `Vary` já conhecidos. Requisição com cabeçalho desconhecido que esses nomes não cobrem segue por passagem direta. As demais: monta a requisição para a origem, calcula a chave da variante sobre ela e, se achou objeto e `purge.Valid` confirma, `rfc9111.Decide` diz se serve, revalida, serve antigo revalidando em segundo plano ou trata como falta.
-6. Acerto com status `200`: `http.ServeContent` sobre o arquivo entrega o corpo e resolve `Range`, `If-Range`, `If-None-Match` e `If-Modified-Since` do cliente. Para não inventar `Content-Type` quando a origem não mandou, o cabeçalho é declarado vazio antes da chamada. Acerto com outro status (`301`, `404`, `410`…): a borda escreve o status e os cabeçalhos guardados e copia o corpo; `ServeContent` não é usado porque sempre responde `200` ou `206`. `Age` é calculado na hora nos dois casos.
+6. Acerto com status `200`: `http.ServeContent` sobre o arquivo entrega o corpo e resolve `Range`, `If-Range`, `If-None-Match` e `If-Modified-Since` do cliente. Para não inventar `Content-Type` quando a origem não mandou, o cabeçalho é declarado vazio antes da chamada. Acerto com outro status (`301`, `404`, `410`…): o edgeling escreve o status e os cabeçalhos guardados e copia o corpo; `ServeContent` não é usado porque sempre responde `200` ou `206`. `Age` é calculado na hora nos dois casos.
 7. Falta ou revalidação: entra num voo (ver Coalescência). `origin.NewRequest` monta a requisição pela tabela de cabeçalhos. Se o `Vary` da resposta citar um cabeçalho que o cliente enviou e que não foi repassado, a resposta não é entregue nem armazenada: os nomes do `Vary` são registrados na chave e a busca é refeita uma única vez com eles. A resposta é avaliada por `rfc9111.Storable`; se for armazenável, o corpo vai para um arquivo temporário enquanto é transmitido.
-8. Toda resposta sai com `Cache-Status` (RFC 9211): `borda; hit; ttl=…`, `borda; fwd=miss; stored`, `borda; fwd=stale`, `borda; fwd=bypass`, com `collapsed` quando veio de um voo alheio e `detail="header:<nome>"` na passagem direta. `Surrogate-Key` e `Cache-Tag` são removidos da resposta ao cliente.
+8. Toda resposta sai com `Cache-Status` (RFC 9211): `edgeling; hit; ttl=…`, `edgeling; fwd=miss; stored`, `edgeling; fwd=stale`, `edgeling; fwd=bypass`, com `collapsed` quando veio de um voo alheio e `detail="header:<nome>"` na passagem direta. `Surrogate-Key` e `Cache-Tag` são removidos da resposta ao cliente.
 
 ## Cabeçalhos da requisição (`GET` e `HEAD` sem corpo)
 
@@ -67,7 +67,7 @@ Cada cabeçalho do cliente cai em uma classe. A tabela mora em `guard`; `origin.
 | Chaveados | `Origin`, os de `forward_headers` do site, os citados no `Vary` já conhecido da URL | sim | sim |
 | Do cache | `Cache-Control`, `Pragma`, `If-*`, `Range` | não: o cache resolve (Range sem objeto passa direto) | não |
 | Descartáveis | `Sec-*` fora `Sec-Fetch-*`, `DNT`, `Priority`, `Upgrade-Insecure-Requests`, os de `drop_headers` do site | não, salvo quando citados no `Vary` | só quando citados no `Vary` |
-| Nunca seguem | `X-Forwarded-*`, `Forwarded`, `X-Original-URL`, `X-Rewrite-URL`, `X-HTTP-Method-Override`, `X-HTTP-Method`, `X-Method-Override`, hop-by-hop, `Borda-*`, e nome com `_` que imita um da tabela (`X_Forwarded_Host`) | não; a borda escreve `Host`, `Via`, `X-Forwarded-For`, `X-Forwarded-Proto` e `X-Forwarded-Host` | pelo valor que a borda escreveu |
+| Nunca seguem | `X-Forwarded-*`, `Forwarded`, `X-Original-URL`, `X-Rewrite-URL`, `X-HTTP-Method-Override`, `X-HTTP-Method`, `X-Method-Override`, hop-by-hop, `Edgeling-*`, e nome com `_` que imita um da tabela (`X_Forwarded_Host`) | não; o edgeling escreve `Host`, `Via`, `X-Forwarded-For`, `X-Forwarded-Proto` e `X-Forwarded-Host` | pelo valor que o edgeling escreveu |
 | Desconhecidos | qualquer outro: `X-Api-Key`, `X-Requested-With`, `X-Inertia`, `RSC`… | sim | ver passagem direta |
 
 Em `POST`, `PUT`, `PATCH` e `DELETE` os três cabeçalhos de troca de método seguem para a origem: numa escrita eles não envenenam nada, e há APIs que dependem deles.
@@ -77,7 +77,7 @@ Em `POST`, `PUT`, `PATCH` e `DELETE` os três cabeçalhos de troca de método se
 Duas regras valem em qualquer caminho e são o que os testes atacam:
 
 1. Uma resposta só é armazenada se todo cabeçalho do cliente que chegou à origem for da classe base ou estiver na chave.
-2. Uma resposta só é entregue ou armazenada se todo cabeçalho que o `Vary` dela cita e que o cliente enviou tiver chegado à origem. Os da classe que nunca segue contam pelo valor que a borda escreveu, então só os descartáveis podem cair nisso; a busca é refeita uma vez.
+2. Uma resposta só é entregue ou armazenada se todo cabeçalho que o `Vary` dela cita e que o cliente enviou tiver chegado à origem. Os da classe que nunca segue contam pelo valor que o edgeling escreveu, então só os descartáveis podem cair nisso; a busca é refeita uma vez.
 
 A chave da variante é calculada sobre a requisição montada para a origem, não sobre a do cliente. O que a origem não recebeu não entra na chave.
 
@@ -127,7 +127,7 @@ Regra única: **um objeto ou um voo só pode ser usado se o carimbo de início d
 - O purge só responde `200` depois de `fsync` do diário. Se a gravação falhar (disco cheio, permissão), a marca fica valendo em memória e a resposta é `500` com o motivo: quem chamou sabe que um reinício pode desfazer o purge.
 - Purge por URL ou prefixo normaliza o host como o `guard`. Host fora da configuração: `404`, sem abrir conexão.
 - Invalidação por método não usa marca nem diário (ver abaixo): escrita frequente encheria os 100.000 registros e o piso da compactação derrubaria o cache inteiro.
-- API: `POST /purge` no listener de admin com `Authorization: Bearer <token>` e corpo `{"url"|"tag"|"prefix": "…"}` ou `{"all": true}`. Comparação do token em tempo constante. Respostas: `200`, `202` (algum nó pendente), `400`, `401`, `404` (host fora da configuração) e `500` (diário não gravou). `borda purge` é o cliente de linha de comando.
+- API: `POST /purge` no listener de admin com `Authorization: Bearer <token>` e corpo `{"url"|"tag"|"prefix": "…"}` ou `{"all": true}`. Comparação do token em tempo constante. Respostas: `200`, `202` (algum nó pendente), `400`, `401`, `404` (host fora da configuração) e `500` (diário não gravou). `edgeling purge` é o cliente de linha de comando.
 
 ### Invalidação por método
 
@@ -141,7 +141,7 @@ Tudo em memória e limitado pelo número de buscas em curso. Com cluster, o nó 
 ## Armazenamento
 
 - `<dir>/objects/ab/<sha256 da chave da variante>.meta` (JSON) e `.body`. Escrita em `<dir>/tmp/` e `rename`: primeiro o corpo, depois os metadados. Objeto existe quando o `.meta` existe.
-- Acesso por `os.Root`: nenhum caminho sai do diretório. A exceção é a leitura do corpo no acerto, por `os.Open`: o `os.Root` abre um nível por vez e levava metade do processador, e o nome é um SHA-256 calculado pela borda.
+- Acesso por `os.Root`: nenhum caminho sai do diretório. A exceção é a leitura do corpo no acerto, por `os.Open`: o `os.Root` abre um nível por vez e levava metade do processador, e o nome é um SHA-256 calculado pelo edgeling.
 - Sem `fsync` nos objetos: cache é descartável. O `purge.log` é a exceção (ver Purge). Na subida, `tmp/` é esvaziado, `.body` órfão é apagado e objeto cujo tamanho não bate com o `.meta` é removido.
 - Índice em memória (chave primária, nomes do `Vary`, variantes, tamanho, último acesso), reconstruído lendo os `.meta` na subida.
 - LRU exato com `container/list` e um mutex. Passou de `max_size`, sai o menos usado. Arquivo aberto por um leitor continua legível depois de removido.
@@ -151,9 +151,9 @@ Tudo em memória e limitado pelo número de buscas em curso. Com cluster, o nó 
 
 ## Vários nós
 
-- Lista estática de nós em `[cluster]`. Comunicação por mTLS (TLS 1.3) num listener próprio. `borda cluster init` cria a CA e `borda cluster cert` emite o certificado de cada nó (`crypto/x509`). O nome do nó é o endereço em `self`, e tem de ser escrito igual em `peers` dos outros.
+- Lista estática de nós em `[cluster]`. Comunicação por mTLS (TLS 1.3) num listener próprio. `edgeling cluster init` cria a CA e `edgeling cluster cert` emite o certificado de cada nó (`crypto/x509`). O nome do nó é o endereço em `self`, e tem de ser escrito igual em `peers` dos outros.
 - Dono da chave: hash rendezvous (HRW) sobre os nós vivos. Quando um nó cai, só as chaves dele mudam de dono.
-- Requisição encaminhada entra pelo listener do cluster e é sempre atendida ali, nunca reencaminhada. O dono monta a chave com o esquema de `Borda-Proto`, não com o do salto mTLS: o objeto `http` e o `https` da mesma URL continuam distintos em qualquer nó de entrada. Cabeçalhos `Borda-*` vindos do listener público são descartados. É o `Borda-Proto` que separa o salto das rotas `/cluster/*`: um site pode ter esses caminhos.
+- Requisição encaminhada entra pelo listener do cluster e é sempre atendida ali, nunca reencaminhada. O dono monta a chave com o esquema de `Edgeling-Proto`, não com o do salto mTLS: o objeto `http` e o `https` da mesma URL continuam distintos em qualquer nó de entrada. Cabeçalhos `Edgeling-*` vindos do listener público são descartados. É o `Edgeling-Proto` que separa o salto das rotas `/cluster/*`: um site pode ter esses caminhos.
 - O nó de entrada atende sozinho quando o dono não responde, cai antes do primeiro byte ou devolve `421` (configurações diferentes durante uma recarga).
 - `routing = "none"` desliga o encaminhamento e mantém a propagação. Serve para nós em regiões diferentes.
 
@@ -175,7 +175,7 @@ Tudo em memória e limitado pelo número de buscas em curso. Com cluster, o nó 
 
 Limite: um nó isolado que continua recebendo clientes serve o que tem até a rede voltar, e uma invalidação que falhou no envio leva até 1 s para ser corrigida.
 
-Limite: se todos os nós que sabem da escrita estiverem fora quando o ausente voltar, ninguém tem como avisá-lo. Ele serve o que tem até um deles voltar ou o prazo do objeto acabar. Com dois nós, basta quem atendeu a escrita cair antes de o outro voltar. Nesse caso, rode `borda purge --all` no nó que voltou.
+Limite: se todos os nós que sabem da escrita estiverem fora quando o ausente voltar, ninguém tem como avisá-lo. Ele serve o que tem até um deles voltar ou o prazo do objeto acabar. Com dois nós, basta quem atendeu a escrita cair antes de o outro voltar. Nesse caso, rode `edgeling purge --all` no nó que voltou.
 
 ## Decisões
 
@@ -208,20 +208,20 @@ Limite: se todos os nós que sabem da escrita estiverem fora quando o ausente vo
 ### Envenenamento de cache
 
 1. **Chave:** esquema, host validado, caminho e query com os mesmos bytes enviados à origem. Nenhuma normalização de caminho: só o byte que não pode ir cru (`|`, `"`, acento) é codificado, igual na chave e no envio. `\` no caminho, espaço e byte de controle são recusados com `400`.
-2. **Cabeçalhos para a origem:** pela tabela de "Cabeçalhos da requisição" e suas duas regras. Os de troca de URL, de método e `X-Forwarded-*` do cliente nunca seguem. Cabeçalho desconhecido segue, mas a resposta só é compartilhada se ele estiver na chave. `Origin` está sempre na chave. Para a classe base (`Cookie`, `User-Agent`, `Accept`, `Accept-Language`, `Referer`, `Sec-Fetch-*`) a borda não protege sozinha: origem que varia a resposta por eles sem declarar `Vary` pode ter o cache envenenado, e o README diz isso.
+2. **Cabeçalhos para a origem:** pela tabela de "Cabeçalhos da requisição" e suas duas regras. Os de troca de URL, de método e `X-Forwarded-*` do cliente nunca seguem. Cabeçalho desconhecido segue, mas a resposta só é compartilhada se ele estiver na chave. `Origin` está sempre na chave. Para a classe base (`Cookie`, `User-Agent`, `Accept`, `Accept-Language`, `Referer`, `Sec-Fetch-*`) o edgeling não protege sozinho: origem que varia a resposta por eles sem declarar `Vary` pode ter o cache envenenado, e o README diz isso.
 3. **Corpo em `GET`/`HEAD`:** bypass.
 4. **Sessão:** resposta com `Set-Cookie` nunca é armazenada; nada é armazenado sem frescor explícito; `Authorization` segue o §3.5.
 5. **Negação de serviço por cache (CPDoS):** erro só com frescor explícito e teto de 60 s; cabeçalhos de troca de método não chegam à origem; resposta a requisição com cabeçalho desconhecido (inclusive gigante) não é compartilhada.
 6. **Host:** só os da configuração. `origin_host` fixo ou o host validado.
 7. **Desync:** o servidor HTTP do Go recusa mensagens ambíguas e a requisição para a origem é montada do zero.
 8. **Explosão de variantes:** teto de 64 por chave.
-9. **Cache deception:** a borda nunca força cache por extensão ou caminho. Quem decide é a origem.
+9. **Cache deception:** o edgeling nunca força cache por extensão ou caminho. Quem decide é a origem.
 10. **Entre nós:** mTLS. **Purge e métricas:** listener de admin em loopback, token obrigatório no purge.
 
 ### SSRF
 
 1. Origem só vem do arquivo de configuração. Não existe função que busque URL informada pelo cliente.
-2. `Dialer.Control` recusa loopback, privados (10/8, 172.16/12, 192.168/16, fc00::/7), link-local (169.254/16, fe80::/10), CGNAT (100.64/10), não especificado (0/8 e ::), multicast, 192.0.0.0/24, 198.18.0.0/15, 240.0.0.0/4, 64:ff9b::/96, 64:ff9b:1::/48 e IPv4 mapeado em IPv6. Origem escrita como IP literal na configuração é intenção explícita e passa. Origem por nome só alcança essas faixas com `allow_private_origin = true`. Como `origin = "http://localhost:3000"` é nome e daria `502` só no primeiro uso, `borda check` e a subida resolvem o nome uma vez e avisam, citando `allow_private_origin`, quando ele cai numa faixa bloqueada. É aviso, não proteção: quem bloqueia continua sendo o `Control`.
+2. `Dialer.Control` recusa loopback, privados (10/8, 172.16/12, 192.168/16, fc00::/7), link-local (169.254/16, fe80::/10), CGNAT (100.64/10), não especificado (0/8 e ::), multicast, 192.0.0.0/24, 198.18.0.0/15, 240.0.0.0/4, 64:ff9b::/96, 64:ff9b:1::/48 e IPv4 mapeado em IPv6. Origem escrita como IP literal na configuração é intenção explícita e passa. Origem por nome só alcança essas faixas com `allow_private_origin = true`. Como `origin = "http://localhost:3000"` é nome e daria `502` só no primeiro uso, `edgeling check` e a subida resolvem o nome uma vez e avisam, citando `allow_private_origin`, quando ele cai numa faixa bloqueada. É aviso, não proteção: quem bloqueia continua sendo o `Control`.
 3. Redirect da origem é repassado ao cliente, nunca seguido.
 4. Invalidação por `Location` e `Content-Location` só calcula chave; não busca.
 5. Encaminhamento só para nós da lista, por mTLS.
@@ -236,7 +236,7 @@ Protótipo rodado no planejamento: com `Control` no `Dialer`, foram recusados `1
 |---|---|
 | Origem fora | `stale-if-error` serve o antigo; senão `502` (erro) ou `504` (tempo), com `Cache-Status` |
 | Origem corta no meio | Conexão do cliente abortada, nada armazenado |
-| Disco cheio | Entrega sem armazenar, métrica `borda_store_errors_total` |
+| Disco cheio | Entrega sem armazenar, métrica `edgeling_store_errors_total` |
 | Gravação do `purge.log` falha | Purge responde `500`; a marca vale em memória até o reinício |
 | Queda de energia logo depois de um purge com `200` | O registro está no disco (`fsync`); o purge continua valendo |
 | Nó fora durante uma escrita (`POST` com 2xx) | Ao voltar, faz purge total local antes de ler o cache, se um nó que saiba da escrita estiver de pé. Limite documentado |
@@ -257,10 +257,10 @@ Protótipo rodado no planejamento: com `Control` no `Dialer`, foram recusados `1
 http  = ":80"
 https = ":443"
 admin = "127.0.0.1:9180"
-admin_token_file = "/etc/borda/admin.token"
+admin_token_file = "/etc/edgeling/admin.token"
 
 [cache]
-dir = "/var/cache/borda"
+dir = "/var/cache/edgeling"
 max_size = "20GB"
 max_object_size = "1GB"
 
@@ -271,8 +271,8 @@ acme_email = ""
 [[site]]
 hosts  = ["exemplo.com", "www.exemplo.com"]
 origin = "http://127.0.0.1:3000"
-cert_file = "/etc/borda/exemplo.pem"
-key_file  = "/etc/borda/exemplo.key"
+cert_file = "/etc/edgeling/exemplo.pem"
+key_file  = "/etc/edgeling/exemplo.key"
 # origin_host, origin_ca_file, allow_private_origin,
 # ignore_client_cache_control, redirect_http
 # forward_headers = ["X-Requested-With"]   # seguem para a origem e entram na chave
@@ -282,14 +282,14 @@ key_file  = "/etc/borda/exemplo.key"
 self  = "10.0.0.1:9181"
 peers = ["10.0.0.2:9181", "10.0.0.3:9181"]
 routing = "hash"          # hash | none
-ca_file = "/etc/borda/cluster-ca.pem"
-cert_file = "/etc/borda/node.pem"
-key_file  = "/etc/borda/node.key"
+ca_file = "/etc/edgeling/cluster-ca.pem"
+cert_file = "/etc/edgeling/node.pem"
+key_file  = "/etc/edgeling/node.key"
 ```
 
 ## Métricas
 
-`borda_requests_total{site,cache}` (`hit`, `miss`, `stale`, `revalidated`, `bypass`, `collapsed`, `forwarded`, `error`), `borda_request_duration_seconds`, `borda_origin_requests_total{site,code}`, `borda_origin_duration_seconds`, `borda_response_bytes_total{site}`, `borda_store_bytes`, `borda_store_objects`, `borda_store_evictions_total`, `borda_store_errors_total`, `borda_purges_total{kind}`, `borda_guard_rejected_total{reason}`, `borda_origin_blocked_total{site}`, `borda_peer_up{peer}`, `borda_peer_forward_total{peer,result}`.
+`edgeling_requests_total{site,cache}` (`hit`, `miss`, `stale`, `revalidated`, `bypass`, `collapsed`, `forwarded`, `error`), `edgeling_request_duration_seconds`, `edgeling_origin_requests_total{site,code}`, `edgeling_origin_duration_seconds`, `edgeling_response_bytes_total{site}`, `edgeling_store_bytes`, `edgeling_store_objects`, `edgeling_store_evictions_total`, `edgeling_store_errors_total`, `edgeling_purges_total{kind}`, `edgeling_guard_rejected_total{reason}`, `edgeling_origin_blocked_total{site}`, `edgeling_peer_up{peer}`, `edgeling_peer_forward_total{peer,result}`.
 
 Log de acesso em JSON por `log/slog` na saída padrão. Na passagem direta, o campo `bypass` traz o cabeçalho que a causou (`header:x-requested-with`).
 
@@ -297,7 +297,7 @@ Log de acesso em JSON por `log/slog` na saída padrão. Na passagem direta, o ca
 
 Único lugar com tela. HTML e CSS sem build, sem recurso externo. Os tokens estão no topo de `site/estilo.css` e a demo dos componentes em `docs/design/design-system.html`.
 
-A primeira dobra desenha o caminho do pedido: três trilhos (cliente, borda, origem) e o tempo correndo para baixo, com quatro pedidos medidos por `docs/evidencias/design/medir.sh` (falta, acerto, falta depois do purge e passagem direta). O movimento revela cada traço de cima para baixo, na proporção do tempo medido; com `prefers-reduced-motion` ou sem JavaScript tudo continua legível.
+A primeira dobra desenha o caminho do pedido: três trilhos (cliente, nó, origem) e o tempo correndo para baixo, com quatro pedidos medidos por `docs/evidencias/design/medir.sh` (falta, acerto, falta depois do purge e passagem direta). O movimento revela cada traço de cima para baixo, na proporção do tempo medido; com `prefers-reduced-motion` ou sem JavaScript tudo continua legível.
 
 Preto neutro e verde-limão, com tema claro por `prefers-color-scheme`. Títulos em Big Shoulders (SIL OFL, WOFF2 em `site/assets/`), texto em fonte do sistema, dado em monoespaçada.
 

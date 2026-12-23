@@ -14,7 +14,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/edsuuu/borda/internal/config"
+	"github.com/edsuuu/edgeling/internal/config"
 )
 
 func TestBlocked(t *testing.T) {

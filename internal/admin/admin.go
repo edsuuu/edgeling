@@ -6,9 +6,9 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/edsuuu/borda/internal/guard"
-	"github.com/edsuuu/borda/internal/metrics"
-	"github.com/edsuuu/borda/internal/purge"
+	"github.com/edsuuu/edgeling/internal/guard"
+	"github.com/edsuuu/edgeling/internal/metrics"
+	"github.com/edsuuu/edgeling/internal/purge"
 )
 
 // Broadcast leva o purge aos outros nós: quem confirmou e quem ficou devendo.
@@ -25,7 +25,7 @@ func New(registry *metrics.Registry, g *guard.Guard, marks *purge.Marks, token, 
 		token:     token,
 		node:      node,
 		broadcast: broadcast,
-		purges:    registry.Counter("borda_purges_total", "Purges pedidos a este nó, por tipo.", "kind"),
+		purges:    registry.Counter("edgeling_purges_total", "Purges pedidos a este nó, por tipo.", "kind"),
 	})
 
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {

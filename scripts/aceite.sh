@@ -10,8 +10,8 @@ source scripts/lib.sh
 export GOMAXPROCS="${GOMAXPROCS:-2}" GOFLAGS="${GOFLAGS:--p=2}"
 report=docs/validacao.md
 manual='## Conferência manual'
-WORK=$(mktemp -d /tmp/borda-XXXXXX)
-go build -o "$WORK/borda" ./cmd/borda || exit 1
+WORK=$(mktemp -d /tmp/edgeling-XXXXXX)
+go build -o "$WORK/edgeling" ./cmd/edgeling || exit 1
 
 passed=0
 pending=()
@@ -28,7 +28,7 @@ testes() {
     return "$code"
 }
 
-fora() { python3 qa/ataques.py "$WORK/borda" "$@"; }
+fora() { python3 qa/ataques.py "$WORK/edgeling" "$@"; }
 
 # Sem cores, sem caminho de pasta pessoal.
 clean() { sed -e $'s/\x1b\\[[0-9;]*m//g' -e "s|$PWD|.|g" -e "s|$HOME|~|g" "$1"; }
@@ -73,7 +73,7 @@ c5() { testes "TestRevalidate304Freshens TestRevalidationOutcomes TestStaleWhile
 
 c6() {
     testes "TestPurgeURLBothSchemes TestPurgeEncodedURL TestPurgeByTagAndPrefix TestPurgeAuth TestPurgeUnknownHost404 TestPurgeDuringFlight TestPurgeFollowerOfOlderFlight TestPurgeDuringRevalidation TestPurgedObjectDoesNotCoverFailure TestJournalWriteFailure TestPurgeRequests TestPurgeCommand" \
-        ./internal/e2e/ ./internal/engine/ ./internal/admin/ ./cmd/borda/
+        ./internal/e2e/ ./internal/engine/ ./internal/admin/ ./cmd/edgeling/
 }
 
 c7() {
@@ -104,11 +104,11 @@ c13() {
 }
 
 c14() {
-    testes "TestKillDuringWrite TestRecoverAfterCrash TestReloadSwapsSitesAndOrigins TestReloadInvalidKeepsOld" ./cmd/borda/ ./internal/store/ ./internal/serve/ &&
+    testes "TestKillDuringWrite TestRecoverAfterCrash TestReloadSwapsSitesAndOrigins TestReloadInvalidKeepsOld" ./cmd/edgeling/ ./internal/store/ ./internal/serve/ &&
         fora origem-fora
 }
 
-# Reprovar com mais carga do que núcleos não diz nada sobre a borda: vira "não testado", com os números no relatório.
+# Reprovar com mais carga do que núcleos não diz nada sobre o edgeling: vira "não testado", com os números no relatório.
 c15() {
     local load cores
     cores=$(getconf _NPROCESSORS_ONLN)
@@ -142,7 +142,7 @@ criterio 2 "RFC 9111 por suíte externa" '`./scripts/cache-tests.sh` e `./script
 criterio 3 "RFC 9111 por tabela" '`go test -cover ./internal/rfc9111/`' ''
 criterio 4 "Coalescência" '`go test -race -run Coalesce ./internal/engine/` e `qa/ataques.py coalescencia`' ''
 criterio 5 "Revalidação e stale" '`go test -race` nos testes de revalidação de `internal/engine`' ''
-criterio 6 "Purge" '`go test -race` nos testes de purge de `e2e`, `engine`, `admin` e `cmd/borda`' 'queda de energia depois do `200`'
+criterio 6 "Purge" '`go test -race` nos testes de purge de `e2e`, `engine`, `admin` e `cmd/edgeling`' 'queda de energia depois do `200`'
 criterio 7 "Envenenamento de cache" '`go test -race` na suíte adversarial' ''
 criterio 8 "SSRF" '`go test -race` nos testes de origem, alvo e redirect, e `qa/ataques.py ssrf`' ''
 criterio 9 "Range e condicional do cliente" '`go test -race` em `internal/e2e`' ''
@@ -169,14 +169,14 @@ if [[ -f $report ]]; then
 fi
 
 {
-    printf '# borda: validação\n\n'
+    printf '# edgeling: validação\n\n'
     printf 'Gerado por `./scripts/aceite.sh` em %s, no commit %s, %s, %s.\n\n' \
         "$(date '+%Y-%m-%d %H:%M')" "$(git rev-parse --short HEAD)" "$(go version | cut -d' ' -f3-)" "macOS $(sw_vers -productVersion 2>/dev/null || uname -r)"
     printf 'Resultado: **%s**.\n\n| # | Critério | Resultado |\n|---|---|---|\n' "$summary"
     cat "$WORK/tabela.md"
     printf '\n## Evidência por critério\n'
     cat "$WORK/corpo.md"
-    printf '\n## Ataques manuais: %s\n\nComando: `python3 qa/ataques.py borda parado host transfer-encoding idiomas inventados token`.\n\n```\n' "$attacks"
+    printf '\n## Ataques manuais: %s\n\nComando: `python3 qa/ataques.py edgeling parado host transfer-encoding idiomas inventados token`.\n\n```\n' "$attacks"
     clean "$WORK/ataques.log"
     printf '```\n'
     [[ ! -s $WORK/manual.md ]] || { printf '\n'; cat "$WORK/manual.md"; }

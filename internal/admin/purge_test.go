@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/edsuuu/borda/internal/config"
-	"github.com/edsuuu/borda/internal/guard"
-	"github.com/edsuuu/borda/internal/metrics"
-	"github.com/edsuuu/borda/internal/purge"
+	"github.com/edsuuu/edgeling/internal/config"
+	"github.com/edsuuu/edgeling/internal/guard"
+	"github.com/edsuuu/edgeling/internal/metrics"
+	"github.com/edsuuu/edgeling/internal/purge"
 )
 
 func api(t *testing.T) (http.Handler, *purge.Marks, string) {

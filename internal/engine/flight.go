@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/edsuuu/borda/internal/store"
+	"github.com/edsuuu/edgeling/internal/store"
 )
 
 const (

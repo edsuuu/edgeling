@@ -15,7 +15,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/edsuuu/borda/internal/purge"
+	"github.com/edsuuu/edgeling/internal/purge"
 )
 
 const (

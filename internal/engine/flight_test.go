@@ -16,7 +16,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/edsuuu/borda/internal/config"
+	"github.com/edsuuu/edgeling/internal/config"
 )
 
 func TestCoalesceThousand(t *testing.T) {
@@ -27,7 +27,7 @@ func TestCoalesceThousand(t *testing.T) {
 			pause   = 25 * time.Millisecond
 		)
 
-		chunk := bytes.Repeat([]byte("borda!!!"), 100<<10/8)
+		chunk := bytes.Repeat([]byte("edgeling"), 100<<10/8)
 		want := sha256.Sum256(bytes.Repeat(chunk, pieces))
 		e := newEdge(t, config.Site{}, 8<<20, func(req *http.Request) (*http.Response, error) {
 			time.Sleep(pause)
@@ -150,7 +150,7 @@ func TestCoalesceAlwaysRevalidated(t *testing.T) {
 		}
 
 		for range 10 {
-			if got := <-results; string(got.body) != "corpo" || got.header.Get("Cache-Status") != "borda; fwd=stale; fwd-status=304" {
+			if got := <-results; string(got.body) != "corpo" || got.header.Get("Cache-Status") != "edgeling; fwd=stale; fwd-status=304" {
 				t.Errorf("body = %q, Cache-Status = %q", got.body, got.header.Get("Cache-Status"))
 			}
 		}
@@ -214,13 +214,13 @@ func TestCoalesceLeaderDisconnect(t *testing.T) {
 		synctest.Wait()
 		disconnect()
 
-		if got := <-follower; got.aborted || string(got.body) != "pedaco pedaco pedaco " || got.header.Get("Cache-Status") != "borda; fwd=miss; collapsed" {
+		if got := <-follower; got.aborted || string(got.body) != "pedaco pedaco pedaco " || got.header.Get("Cache-Status") != "edgeling; fwd=miss; collapsed" {
 			t.Errorf("aborted = %v, body = %q, Cache-Status = %q", got.aborted, got.body, got.header.Get("Cache-Status"))
 		}
 
 		<-leader
 
-		if got := e.get(); !strings.HasPrefix(got.header.Get("Cache-Status"), "borda; hit") {
+		if got := e.get(); !strings.HasPrefix(got.header.Get("Cache-Status"), "edgeling; hit") {
 			t.Errorf("Cache-Status = %q", got.header.Get("Cache-Status"))
 		}
 
@@ -408,7 +408,7 @@ func TestUnsafeMethodInvalidatesFlight(t *testing.T) {
 					headers = nil
 				}
 
-				if got := e.get(headers...); string(got.body) != "novo" || !strings.HasPrefix(got.header.Get("Cache-Status"), "borda; hit") {
+				if got := e.get(headers...); string(got.body) != "novo" || !strings.HasPrefix(got.header.Get("Cache-Status"), "edgeling; hit") {
 					t.Errorf("the cache kept %q, Cache-Status = %q", got.body, got.header.Get("Cache-Status"))
 				}
 			})
@@ -418,7 +418,7 @@ func TestUnsafeMethodInvalidatesFlight(t *testing.T) {
 
 var protocols = map[string]string{"HTTP/1.1": "http://site.test/", "HTTP/2.0": "https://site.test/"}
 
-// serve põe a borda num servidor HTTP de verdade, em memória. A rede guarda só 64 KB para quem não lê.
+// serve põe o edgeling num servidor HTTP de verdade, em memória. A rede guarda só 64 KB para quem não lê.
 func (e *edge) serve(t *testing.T) *http.Client {
 	server := httptest.NewTestServer(t, e)
 	server.EnableHTTP2 = true

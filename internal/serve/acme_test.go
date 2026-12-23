@@ -1,7 +1,7 @@
 //go:build acme
 
 // Emite um certificado de verdade contra um Pebble no próprio processo. Usa 127.0.0.1:4150 (API do Pebble),
-// 4151 (DNS que responde 127.0.0.1) e 4152 (a borda), por isso fica atrás da tag.
+// 4151 (DNS que responde 127.0.0.1) e 4152 (o edgeling), por isso fica atrás da tag.
 package serve
 
 import (
@@ -20,13 +20,13 @@ import (
 	"github.com/miekg/dns"
 	"golang.org/x/crypto/acme"
 
-	"github.com/edsuuu/borda/internal/config"
+	"github.com/edsuuu/edgeling/internal/config"
 )
 
 const (
-	pebbleAddress = "127.0.0.1:4150"
-	dnsAddress    = "127.0.0.1:4151"
-	bordaAddress  = "127.0.0.1:4152"
+	pebbleAddress   = "127.0.0.1:4150"
+	dnsAddress      = "127.0.0.1:4151"
+	edgelingAddress = "127.0.0.1:4152"
 )
 
 func listen(t *testing.T, address string) net.Listener {
@@ -43,7 +43,7 @@ func listen(t *testing.T, address string) net.Listener {
 	return listener
 }
 
-// startDNS responde 127.0.0.1 a qualquer consulta A, para o Pebble achar borda.test. O validador dele pergunta por TCP.
+// startDNS responde 127.0.0.1 a qualquer consulta A, para o Pebble achar edgeling.test. O validador dele pergunta por TCP.
 func startDNS(t *testing.T) {
 	t.Helper()
 
@@ -72,7 +72,7 @@ func startPebble(t *testing.T) (api, issued *x509.CertPool) {
 	logger := log.New(io.Discard, "", 0)
 	store := db.NewMemoryStore()
 	authority := ca.New(logger, store, "", "ecdsa", 0, 1, map[string]ca.Profile{"default": {}})
-	_, port, _ := net.SplitHostPort(bordaAddress)
+	_, port, _ := net.SplitHostPort(edgelingAddress)
 	tlsPort, err := net.LookupPort("tcp", port)
 
 	if err != nil {
@@ -96,7 +96,7 @@ func startPebble(t *testing.T) (api, issued *x509.CertPool) {
 }
 
 func TestACMEIssuesWithPebble(t *testing.T) {
-	listen(t, bordaAddress).Close()
+	listen(t, edgelingAddress).Close()
 	startDNS(t)
 	api, issued := startPebble(t)
 
@@ -104,12 +104,12 @@ func TestACMEIssuesWithPebble(t *testing.T) {
 	t.Cleanup(transport.CloseIdleConnections)
 	useACME(t, &acme.Client{DirectoryURL: "https://" + pebbleAddress + "/dir", HTTPClient: &http.Client{Transport: transport}})
 
-	cfg := tlsConfig("acme", config.Site{Hosts: []string{"borda.test"}, Origin: "http://127.0.0.1:9"})
-	cfg.Server.HTTPS = bordaAddress
+	cfg := tlsConfig("acme", config.Site{Hosts: []string{"edgeling.test"}, Origin: "http://127.0.0.1:9"})
+	cfg.Server.HTTPS = edgelingAddress
 	cfg.Cache.Dir = t.TempDir()
 	serveTest(t, cfg, hello, nil)
 
-	resp, body := get(t, client(t, bordaAddress, "borda.test", issued), "https://borda.test/")
+	resp, body := get(t, client(t, edgelingAddress, "edgeling.test", issued), "https://edgeling.test/")
 
 	if body != "ola" || resp.ProtoMajor != 2 {
 		t.Errorf("proto = %s, body = %q", resp.Proto, body)
@@ -117,7 +117,7 @@ func TestACMEIssuesWithPebble(t *testing.T) {
 
 	leaf := resp.TLS.PeerCertificates[0]
 
-	if err := leaf.VerifyHostname("borda.test"); err != nil {
+	if err := leaf.VerifyHostname("edgeling.test"); err != nil {
 		t.Error(err)
 	}
 }

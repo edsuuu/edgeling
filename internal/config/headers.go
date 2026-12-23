@@ -52,7 +52,7 @@ func ClassOfHeader(name string) HeaderClass {
 		return HeaderDroppable
 	case strings.HasPrefix(name, "If-"):
 		return HeaderCacheControl
-	case strings.HasPrefix(name, "X-Forwarded-"), strings.HasPrefix(name, "Borda-"):
+	case strings.HasPrefix(name, "X-Forwarded-"), strings.HasPrefix(name, "Edgeling-"):
 		return HeaderNeverForwarded
 	}
 

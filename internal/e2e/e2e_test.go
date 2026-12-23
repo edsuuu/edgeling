@@ -8,14 +8,14 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/edsuuu/borda/internal/admin"
-	"github.com/edsuuu/borda/internal/config"
-	"github.com/edsuuu/borda/internal/engine"
-	"github.com/edsuuu/borda/internal/guard"
-	"github.com/edsuuu/borda/internal/metrics"
-	"github.com/edsuuu/borda/internal/origin"
-	"github.com/edsuuu/borda/internal/purge"
-	"github.com/edsuuu/borda/internal/store"
+	"github.com/edsuuu/edgeling/internal/admin"
+	"github.com/edsuuu/edgeling/internal/config"
+	"github.com/edsuuu/edgeling/internal/engine"
+	"github.com/edsuuu/edgeling/internal/guard"
+	"github.com/edsuuu/edgeling/internal/metrics"
+	"github.com/edsuuu/edgeling/internal/origin"
+	"github.com/edsuuu/edgeling/internal/purge"
+	"github.com/edsuuu/edgeling/internal/store"
 )
 
 type edge struct {
@@ -29,13 +29,13 @@ type edge struct {
 	fetches  *atomic.Int64
 }
 
-// client não negocia gzip por conta própria nem segue redirect: o teste vê o que a borda mandou.
+// client não negocia gzip por conta própria nem segue redirect: o teste vê o que o edgeling mandou.
 var client = &http.Client{
 	Transport:     &http.Transport{DisableCompression: true},
 	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 }
 
-// start monta a borda na frente de uma origem falsa. fetch nil usa o transporte real.
+// start monta o edgeling na frente de uma origem falsa. fetch nil usa o transporte real.
 func start(t *testing.T, handler http.HandlerFunc, fetch engine.FetchFunc) edge {
 	t.Helper()
 
@@ -94,7 +94,7 @@ func startSite(t *testing.T, site config.Site, handler http.HandlerFunc, fetch e
 	}
 }
 
-// overHTTP2 atende a mesma borda em TLS com HTTP/2, como todo navegador a encontra.
+// overHTTP2 atende a mesmo edgeling em TLS com HTTP/2, como todo navegador a encontra.
 func (e edge) overHTTP2(t *testing.T) edge {
 	t.Helper()
 
@@ -191,13 +191,13 @@ func TestE2EMissThenHit(t *testing.T) {
 
 	first, body := e.get(t, "/a?b=1")
 
-	if first.Header.Get("Cache-Status") != "borda; fwd=miss; stored" || body != "ola" {
+	if first.Header.Get("Cache-Status") != "edgeling; fwd=miss; stored" || body != "ola" {
 		t.Errorf("first: %q %q", first.Header.Get("Cache-Status"), body)
 	}
 
 	second, body := e.get(t, "/a?b=1")
 
-	if !strings.HasPrefix(second.Header.Get("Cache-Status"), "borda; hit; ttl=") || body != "ola" {
+	if !strings.HasPrefix(second.Header.Get("Cache-Status"), "edgeling; hit; ttl=") || body != "ola" {
 		t.Errorf("second: %q %q", second.Header.Get("Cache-Status"), body)
 	}
 
@@ -219,7 +219,7 @@ func TestE2EUnknownHost421(t *testing.T) {
 		t.Errorf("status = %d, fetches = %d", resp.StatusCode, e.fetches.Load())
 	}
 
-	e.expectMetric(t, `borda_guard_rejected_total{reason="unknown_host"} 1`)
+	e.expectMetric(t, `edgeling_guard_rejected_total{reason="unknown_host"} 1`)
 }
 
 func TestE2EUnknownHeaderBypass(t *testing.T) {
@@ -233,7 +233,7 @@ func TestE2EUnknownHeaderBypass(t *testing.T) {
 	for range 2 {
 		resp, _ := e.get(t, "/api", "X-Api-Key", "abc")
 
-		if got := resp.Header.Get("Cache-Status"); got != `borda; fwd=bypass; detail="header:x-api-key"` {
+		if got := resp.Header.Get("Cache-Status"); got != `edgeling; fwd=bypass; detail="header:x-api-key"` {
 			t.Errorf("Cache-Status = %q", got)
 		}
 	}
@@ -257,11 +257,11 @@ func TestE2EBlockedOrigin502(t *testing.T) {
 
 	resp, _ := e.get(t, "/")
 
-	if resp.StatusCode != http.StatusBadGateway || resp.Header.Get("Cache-Status") != "borda; fwd=miss" {
+	if resp.StatusCode != http.StatusBadGateway || resp.Header.Get("Cache-Status") != "edgeling; fwd=miss" {
 		t.Errorf("status = %d, Cache-Status = %q", resp.StatusCode, resp.Header.Get("Cache-Status"))
 	}
 
-	e.expectMetric(t, `borda_origin_blocked_total{site="site.test"} 1`)
+	e.expectMetric(t, `edgeling_origin_blocked_total{site="site.test"} 1`)
 }
 
 func TestMetricsMatchTraffic(t *testing.T) {
@@ -271,10 +271,10 @@ func TestMetricsMatchTraffic(t *testing.T) {
 		e.get(t, "/")
 	}
 
-	e.expectMetric(t, `borda_requests_total{site="site.test",cache="miss"} 1`)
-	e.expectMetric(t, `borda_requests_total{site="site.test",cache="hit"} 9`)
-	e.expectMetric(t, `borda_origin_requests_total{site="site.test",code="200"} 1`)
-	e.expectMetric(t, `borda_store_objects 1`)
+	e.expectMetric(t, `edgeling_requests_total{site="site.test",cache="miss"} 1`)
+	e.expectMetric(t, `edgeling_requests_total{site="site.test",cache="hit"} 9`)
+	e.expectMetric(t, `edgeling_origin_requests_total{site="site.test",code="200"} 1`)
+	e.expectMetric(t, `edgeling_store_objects 1`)
 }
 
 func TestE2ENeverShared(t *testing.T) {
@@ -405,7 +405,7 @@ func TestE2EPostBypass(t *testing.T) {
 
 		resp.Body.Close()
 
-		if got := resp.Header.Get("Cache-Status"); got != "borda; fwd=bypass" {
+		if got := resp.Header.Get("Cache-Status"); got != "edgeling; fwd=bypass" {
 			t.Errorf("Cache-Status = %q", got)
 		}
 	}

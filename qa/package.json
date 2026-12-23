@@ -1,5 +1,5 @@
 {
-  "name": "borda-qa",
+  "name": "edgeling-qa",
   "private": true,
   "description": "Gravação da demo em vídeo, sem capturar a tela do computador, e o cliente HTTP que a suíte cache-tests usa",
   "dependencies": {

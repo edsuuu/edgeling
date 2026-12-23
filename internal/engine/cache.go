@@ -13,11 +13,11 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/edsuuu/borda/internal/config"
-	"github.com/edsuuu/borda/internal/guard"
-	"github.com/edsuuu/borda/internal/origin"
-	"github.com/edsuuu/borda/internal/rfc9111"
-	"github.com/edsuuu/borda/internal/store"
+	"github.com/edsuuu/edgeling/internal/config"
+	"github.com/edsuuu/edgeling/internal/guard"
+	"github.com/edsuuu/edgeling/internal/origin"
+	"github.com/edsuuu/edgeling/internal/rfc9111"
+	"github.com/edsuuu/edgeling/internal/store"
 )
 
 // bodyTimeout é quanto a origem pode ficar sem mandar nada no meio de um corpo que está sendo gravado. O voo não
@@ -47,7 +47,7 @@ type lookup struct {
 	body    *os.File // nil sem objeto
 	verdict rfc9111.Verdict
 
-	// direct: a requisição tem cabeçalho que a borda não conhece e o Vary não cobre. O cache não é lido.
+	// direct: a requisição tem cabeçalho que o edgeling não conhece e o Vary não cobre. O cache não é lido.
 	direct bool
 }
 
@@ -76,14 +76,14 @@ func (l *lookup) mustRevalidate() bool {
 func (l *lookup) forward() string {
 	switch {
 	case l.direct:
-		return "borda; fwd=bypass"
+		return "edgeling; fwd=bypass"
 	case l.body == nil:
-		return "borda; fwd=miss"
+		return "edgeling; fwd=miss"
 	case l.verdict.TTL > 0:
-		return "borda; fwd=request"
+		return "edgeling; fwd=request"
 	}
 
-	return "borda; fwd=stale"
+	return "edgeling; fwd=stale"
 }
 
 func (e *Engine) cached(w http.ResponseWriter, r *http.Request, admission guard.Admission) string {
@@ -101,7 +101,7 @@ func (e *Engine) attempt(x *exchange) (result string, done bool) {
 	found, err := e.lookup(x)
 
 	if err != nil {
-		return e.fail(x.w, x.admission.Site, err, "borda; fwd=miss"), true
+		return e.fail(x.w, x.admission.Site, err, "edgeling; fwd=miss"), true
 	}
 
 	defer found.close()
@@ -117,7 +117,7 @@ func (e *Engine) attempt(x *exchange) (result string, done bool) {
 
 		return "stale", true
 	case rfc9111.GatewayTimeout:
-		x.w.Header().Set("Cache-Status", `borda; detail="only-if-cached"`)
+		x.w.Header().Set("Cache-Status", `edgeling; detail="only-if-cached"`)
 		http.Error(x.w, http.StatusText(http.StatusGatewayTimeout), http.StatusGatewayTimeout)
 
 		return "miss", true
@@ -140,7 +140,7 @@ func (e *Engine) attempt(x *exchange) (result string, done bool) {
 }
 
 func hitStatus(found *lookup) string {
-	return "borda; hit; ttl=" + strconv.Itoa(int(found.verdict.TTL.Seconds()))
+	return "edgeling; hit; ttl=" + strconv.Itoa(int(found.verdict.TTL.Seconds()))
 }
 
 // partial: Range sem objeto que o atenda vai à origem como veio, e a resposta é só de quem pediu.
@@ -299,7 +299,7 @@ func (e *Engine) tail(x *exchange, found *lookup, f *flight) (result string, don
 
 	header := meta.Header.Clone()
 	setAge(header, meta)
-	stream(x.w, meta.Status, header, "borda; fwd=miss; collapsed", body)
+	stream(x.w, meta.Status, header, "edgeling; fwd=miss; collapsed", body)
 
 	return "collapsed", true
 }
@@ -704,7 +704,7 @@ func (e *Engine) ask(ctx context.Context, x *exchange, found *lookup) (*answer, 
 }
 
 // omitted são os nomes do Vary que o cliente enviou e a origem não recebeu. Os que nunca seguem e os que o cache
-// resolve ficam de fora: para eles vale o que a borda enviou.
+// resolve ficam de fora: para eles vale o que o edgeling enviou.
 func omitted(in, out *http.Request, vary []string) []string {
 	var names []string
 

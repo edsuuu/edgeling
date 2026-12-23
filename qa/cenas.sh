@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Roda a borda de verdade em quatro cenas e grava cada uma em qa/tmp/*.cast com qa/gravar.py. O número no nome dá a
+# Roda o edgeling de verdade em quatro cenas e grava cada uma em qa/tmp/*.cast com qa/gravar.py. O número no nome dá a
 # ordem no vídeo; qa/capturar.mjs o tira do nome do print. O comando mostrado na tela é o mesmo que o shell executa.
 # Usa as portas 4150 (origem) e 4151 a 4159 (público, admin e cluster de cada nó) em 127.0.0.1.
 set -euo pipefail
@@ -10,11 +10,11 @@ export GOMAXPROCS="${GOMAXPROCS:-2}" GOFLAGS="${GOFLAGS:--p=2}"
 repo=$PWD
 
 require_free_port 4150 4151 4152 4153 4154 4155 4156 4157 4158 4159
-WORK=$(mktemp -d /tmp/borda-XXXXXX)
+WORK=$(mktemp -d /tmp/edgeling-XXXXXX)
 mkdir -p qa/tmp
 
-echo "compilando a borda..."
-go build -trimpath -o "$WORK/borda" ./cmd/borda
+echo "compilando o edgeling..."
+go build -trimpath -o "$WORK/edgeling" ./cmd/edgeling
 
 # A loja de mentira: um produto com o preço lido de preco.txt, e cada busca anotada em buscas.log.
 cat >"$WORK/origem.py" <<'PY'
@@ -49,7 +49,7 @@ cd "$WORK"
 echo "39,90" >preco.txt
 echo "token-de-exemplo" >admin.token
 
-cat >borda.toml <<'TOML'
+cat >edgeling.toml <<'TOML'
 [server]
 http = "127.0.0.1:4151"
 admin = "127.0.0.1:4152"
@@ -87,20 +87,20 @@ cena_falta_acerto() {
 pede() { curl -s -D - -H 'Host: loja.test' "http://127.0.0.1:${1:-4151}/produtos/42" | grep -E 'Cache-Status|preco'; }
 
 cena_purge() {
-    titulo "A loja mudou o preço, mas a borda tem cópia válida por 10 minutos."
+    titulo "A loja mudou o preço, mas o edgeling tem cópia válida por 10 minutos."
     mostrar "echo '49,90' > preco.txt"
     mostrar "curl -s -D - -H 'Host: loja.test' http://127.0.0.1:4151/produtos/42 | grep -E 'Cache-Status|preco'"
     titulo "A origem marcou o produto com Surrogate-Key: produto-42. Purge por tag:"
-    mostrar "./borda purge -c borda.toml --tag produto-42"
+    mostrar "./edgeling purge -c edgeling.toml --tag produto-42"
     mostrar "curl -s -D - -H 'Host: loja.test' http://127.0.0.1:4151/produtos/42 | grep -E 'Cache-Status|preco'"
     mostrar "curl -s -D - -H 'Host: loja.test' http://127.0.0.1:4151/produtos/42 | grep -E 'Cache-Status|preco'"
 }
 
 cena_metricas() {
-    titulo "Um pedido com cabeçalho que a borda não conhece passa direto:"
+    titulo "Um pedido com cabeçalho que o edgeling não conhece passa direto:"
     mostrar "curl -s -D - -o /dev/null -H 'Host: loja.test' -H 'X-Api-Key: exemplo' http://127.0.0.1:4151/produtos/42 | grep Cache-Status"
     titulo "Tudo o que aconteceu, no /metrics do endereço de admin:"
-    mostrar "curl -s http://127.0.0.1:4152/metrics | grep -E '^borda_(requests|origin_requests|store|purges)'"
+    mostrar "curl -s http://127.0.0.1:4152/metrics | grep -E '^edgeling_(requests|origin_requests|store|purges)'"
 }
 
 cena_cluster() {
@@ -109,7 +109,7 @@ cena_cluster() {
     mostrar "for p in 4151 4154 4157; do curl -s -o /dev/null -H 'Host: loja.test' -w \"porta \$p: %{http_code} %header{cache-status}\\n\" http://127.0.0.1:\$p/produtos/42; done"
     mostrar "wc -l < buscas.log    # buscas na origem"
     for node in 1 2 3; do
-        curl -s "http://127.0.0.1:$((4149 + 3 * node))/metrics" | grep -q '^borda_store_objects 1$' && dono=$node
+        curl -s "http://127.0.0.1:$((4149 + 3 * node))/metrics" | grep -q '^edgeling_store_objects 1$' && dono=$node
     done
     titulo "O nó $dono é o dono do objeto. Ele morre sem aviso:"
     mostrar "kill -9 \$(cat no$dono.pid)"
@@ -119,7 +119,7 @@ cena_cluster() {
     titulo "Preço novo e purge em um só nó. Vale nos dois que estão de pé:"
     mostrar "echo '44,90' > preco.txt"
     node=$((dono == 1 ? 2 : 1))
-    mostrar "./borda purge -c no$node.toml --url http://loja.test/produtos/42"
+    mostrar "./edgeling purge -c no$node.toml --url http://loja.test/produtos/42"
     mostrar "for p in ${vivos% }; do curl -s -H 'Host: loja.test' http://127.0.0.1:\$p/produtos/42; done"
 }
 
@@ -130,7 +130,7 @@ gravar() {
 }
 
 start python3 origem.py
-start ./borda run -c borda.toml >borda.log
+start ./edgeling run -c edgeling.toml >edgeling.log
 single=$!
 wait_port 4150
 wait_port 4151
@@ -146,8 +146,8 @@ kill "$single"
 wait "$single" 2>/dev/null || true
 : >buscas.log
 
-./borda cluster init -dir . >/dev/null
-./borda cluster cert -dir . --host 127.0.0.1 >/dev/null
+./edgeling cluster init -dir . >/dev/null
+./edgeling cluster cert -dir . --host 127.0.0.1 >/dev/null
 
 for node in 1 2 3; do
     peers=""
@@ -174,7 +174,7 @@ ca_file = "cluster-ca.pem"
 cert_file = "127.0.0.1.pem"
 key_file = "127.0.0.1.key"
 TOML
-    start ./borda run -c "no$node.toml" >"no$node.log"
+    start ./edgeling run -c "no$node.toml" >"no$node.log"
     echo "$!" >"no$node.pid"
 done
 
@@ -182,7 +182,7 @@ done
 for node in 1 2 3; do
     wait_port "$((4149 + 3 * node))"
     for attempt in $(seq 300); do
-        [[ $(curl -s "http://127.0.0.1:$((4149 + 3 * node))/metrics" | grep -c '^borda_peer_up.* 1$') == 2 ]] && break
+        [[ $(curl -s "http://127.0.0.1:$((4149 + 3 * node))/metrics" | grep -c '^edgeling_peer_up.* 1$') == 2 ]] && break
         [[ $attempt -lt 300 ]] || { echo "FALHOU: o nó $node não viu os outros" >&2; exit 1; }
         sleep 0.1
     done

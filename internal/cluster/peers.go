@@ -19,10 +19,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/edsuuu/borda/internal/config"
-	"github.com/edsuuu/borda/internal/engine"
-	"github.com/edsuuu/borda/internal/metrics"
-	"github.com/edsuuu/borda/internal/purge"
+	"github.com/edsuuu/edgeling/internal/config"
+	"github.com/edsuuu/edgeling/internal/engine"
+	"github.com/edsuuu/edgeling/internal/metrics"
+	"github.com/edsuuu/edgeling/internal/purge"
 )
 
 const (
@@ -99,8 +99,8 @@ func New(cfg config.Cluster, dir string, marks *purge.Marks, front *engine.Engin
 		engine:   front,
 		marks:    marks,
 		path:     filepath.Join(dir, stateName),
-		up:       registry.Gauge("borda_peer_up", "1 se o nó recebe requisições encaminhadas.", "peer"),
-		forwards: registry.Counter("borda_peer_forward_total", "Requisições encaminhadas ao nó dono.", "peer", "result"),
+		up:       registry.Gauge("edgeling_peer_up", "1 se o nó recebe requisições encaminhadas.", "peer"),
+		forwards: registry.Counter("edgeling_peer_forward_total", "Requisições encaminhadas ao nó dono.", "peer", "result"),
 		transport: &http.Transport{
 			DialContext:         (&net.Dialer{Timeout: controlTimeout}).DialContext,
 			TLSHandshakeTimeout: controlTimeout,

@@ -3,25 +3,25 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>borda: design system</title>
+    <title>edgeling: design system</title>
     <link rel="stylesheet" href="../../site/estilo.css">
     <style>.cor { display: inline-block; width: 120px; padding-top: 64px; border: 1px solid var(--linha); font: 12px var(--dado); }</style>
 </head>
 <body>
 <main class="largura">
     <p><button class="botao" type="button" onclick="const r = document.documentElement; r.dataset.theme = r.dataset.theme === 'light' ? 'dark' : 'light'">Trocar tema</button></p>
-    <h1>borda</h1>
+    <h1>edgeling</h1>
     <h2>Título de seção</h2>
-    <p>Texto corrido em fonte do sistema, com <a href="#">link</a> e <code>Cache-Status: borda; hit</code>.</p>
+    <p>Texto corrido em fonte do sistema, com <a href="#">link</a> e <code>Cache-Status: edgeling; hit</code>.</p>
     <p>
         <span class="cor" style="background: var(--fundo)">--fundo</span>
         <span class="cor" style="background: var(--superficie)">--superficie</span>
         <span class="cor" style="background: var(--linha)">--linha</span>
-        <span class="cor" style="background: var(--borda)">--borda</span>
+        <span class="cor" style="background: var(--edgeling)">--edgeling</span>
         <span class="cor" style="background: var(--longe)">--longe</span>
     </p>
     <p><button class="botao botao-cheio" type="button">Principal</button> <button class="botao" type="button">Secundário</button> <button class="botao" type="button" disabled>Desativado</button></p>
-    <pre>$ borda purge -c borda.toml --tag artigo
+    <pre>$ edgeling purge -c edgeling.toml --tag artigo
 <b>{"applied":["local"]}</b></pre>
     <p>O percurso (trilhos, traço de acerto, de falta e de passagem direta) e o movimento estão em <a href="../../site/index.html">site/index.html</a>.</p>
 </main>

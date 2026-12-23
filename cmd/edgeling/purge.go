@@ -13,13 +13,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/edsuuu/borda/internal/config"
+	"github.com/edsuuu/edgeling/internal/config"
 )
 
 // purgeCommand pede o purge ao serviço que está no ar, pelo listener de admin. Quem valida o pedido é a API.
 func purgeCommand(args []string) error {
 	flags := flag.NewFlagSet("purge", flag.ContinueOnError)
-	path := flags.String("c", "borda.toml", "arquivo de configuração")
+	path := flags.String("c", "edgeling.toml", "arquivo de configuração")
 	address := flags.String("url", "", "invalida uma URL, em http e https")
 	tag := flags.String("tag", "", "invalida os objetos com a tag")
 	prefix := flags.String("prefix", "", "invalida as URLs que começam assim")

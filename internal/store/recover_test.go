@@ -31,7 +31,7 @@ func TestRecoverAfterCrash(t *testing.T) {
 	orphan := write(objectName("orfao")+".body", "sem meta")
 	truncated := write(objectName("cortado")+".body", "cont")
 	broken := write(objectName("estragado")+".meta", "{")
-	temporary := write("tmp/borda-XYZ.body", "pela metade")
+	temporary := write("tmp/edgeling-XYZ.body", "pela metade")
 	foreign := write("objects/ab/anotacao.body", "não é meu")
 
 	reopened, err := Open(dir, 1<<20)

@@ -18,13 +18,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/edsuuu/borda/internal/config"
-	"github.com/edsuuu/borda/internal/guard"
-	"github.com/edsuuu/borda/internal/metrics"
-	"github.com/edsuuu/borda/internal/origin"
-	"github.com/edsuuu/borda/internal/purge"
-	"github.com/edsuuu/borda/internal/rfc9111"
-	"github.com/edsuuu/borda/internal/store"
+	"github.com/edsuuu/edgeling/internal/config"
+	"github.com/edsuuu/edgeling/internal/guard"
+	"github.com/edsuuu/edgeling/internal/metrics"
+	"github.com/edsuuu/edgeling/internal/origin"
+	"github.com/edsuuu/edgeling/internal/purge"
+	"github.com/edsuuu/edgeling/internal/rfc9111"
+	"github.com/edsuuu/edgeling/internal/store"
 )
 
 type FetchFunc func(site *config.Site, req *http.Request) (*http.Response, error)
@@ -68,17 +68,17 @@ func New(st *store.Store, g *guard.Guard, marks *purge.Marks, m *metrics.Registr
 		marks:          marks,
 		origin:         fetch,
 		flights:        newFlights(marks.Valid),
-		requests:       m.Counter("borda_requests_total", "Requisições atendidas, por resultado do cache.", "site", "cache"),
-		duration:       m.Histogram("borda_request_duration_seconds", "Tempo para atender a requisição.", seconds),
-		responseBytes:  m.Counter("borda_response_bytes_total", "Bytes de corpo entregues ao cliente.", "site"),
-		originRequests: m.Counter("borda_origin_requests_total", "Respostas recebidas da origem.", "site", "code"),
-		originDuration: m.Histogram("borda_origin_duration_seconds", "Tempo até os cabeçalhos da origem.", seconds),
-		rejected:       m.Counter("borda_guard_rejected_total", "Requisições recusadas na entrada.", "reason"),
-		blocked:        m.Counter("borda_origin_blocked_total", "Conexões com a origem recusadas por endereço.", "site"),
-		storeErrors:    m.Counter("borda_store_errors_total", "Falhas ao gravar no cache."),
-		evictions:      m.Counter("borda_store_evictions_total", "Objetos expulsos para abrir espaço."),
-		storeObjects:   m.Gauge("borda_store_objects", "Objetos no cache."),
-		storeBytes:     m.Gauge("borda_store_bytes", "Bytes de corpo no cache."),
+		requests:       m.Counter("edgeling_requests_total", "Requisições atendidas, por resultado do cache.", "site", "cache"),
+		duration:       m.Histogram("edgeling_request_duration_seconds", "Tempo para atender a requisição.", seconds),
+		responseBytes:  m.Counter("edgeling_response_bytes_total", "Bytes de corpo entregues ao cliente.", "site"),
+		originRequests: m.Counter("edgeling_origin_requests_total", "Respostas recebidas da origem.", "site", "code"),
+		originDuration: m.Histogram("edgeling_origin_duration_seconds", "Tempo até os cabeçalhos da origem.", seconds),
+		rejected:       m.Counter("edgeling_guard_rejected_total", "Requisições recusadas na entrada.", "reason"),
+		blocked:        m.Counter("edgeling_origin_blocked_total", "Conexões com a origem recusadas por endereço.", "site"),
+		storeErrors:    m.Counter("edgeling_store_errors_total", "Falhas ao gravar no cache."),
+		evictions:      m.Counter("edgeling_store_evictions_total", "Objetos expulsos para abrir espaço."),
+		storeObjects:   m.Gauge("edgeling_store_objects", "Objetos no cache."),
+		storeBytes:     m.Gauge("edgeling_store_bytes", "Bytes de corpo no cache."),
 	}
 
 	marks.Observe(st.MaxStamp())
@@ -200,7 +200,7 @@ func (f roundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
 
 // bypass leva a requisição à origem e a resposta ao cliente sem tocar no cache, a não ser para invalidar.
 func (e *Engine) bypass(w *recorder, r *http.Request, admission guard.Admission) string {
-	const cacheStatus = "borda; fwd=bypass"
+	const cacheStatus = "edgeling; fwd=bypass"
 
 	site := admission.Site
 	result := "bypass"

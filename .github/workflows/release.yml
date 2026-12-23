@@ -19,15 +19,15 @@ jobs:
           mkdir dist
           for target in linux/amd64 linux/arm64 darwin/arm64; do
             CGO_ENABLED=0 GOOS=${target%/*} GOARCH=${target#*/} go build -trimpath \
-              -ldflags "-s -w -X main.version=$GITHUB_REF_NAME" -o "dist/borda-${target%/*}-${target#*/}" ./cmd/borda
+              -ldflags "-s -w -X main.version=$GITHUB_REF_NAME" -o "dist/edgeling-${target%/*}-${target#*/}" ./cmd/edgeling
           done
-          go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Dir}}{{end}}{{end}}' ./cmd/borda | sort -u |
+          go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Dir}}{{end}}{{end}}' ./cmd/edgeling | sort -u |
             while read -r module dir; do
               printf '\n== %s ==\n' "$module"
               find "$dir" -maxdepth 1 \( -iname 'license*' -o -iname 'copying*' \) -exec cat {} +
             done > dist/THIRD_PARTY_LICENSES.txt
           { printf '\n== Go ==\n'; cat "$(go env GOROOT)/LICENSE"; } >> dist/THIRD_PARTY_LICENSES.txt
-          cp deploy/borda.service LICENSE NOTICE dist/
+          cp deploy/edgeling.service LICENSE NOTICE dist/
           (cd dist && sha256sum * > ../SHA256SUMS && mv ../SHA256SUMS .)
       - name: Publica a release
         env:

@@ -14,16 +14,16 @@ import (
 	"sync/atomic"
 	"syscall"
 
-	"github.com/edsuuu/borda/internal/admin"
-	"github.com/edsuuu/borda/internal/cluster"
-	"github.com/edsuuu/borda/internal/config"
-	"github.com/edsuuu/borda/internal/engine"
-	"github.com/edsuuu/borda/internal/guard"
-	"github.com/edsuuu/borda/internal/metrics"
-	"github.com/edsuuu/borda/internal/origin"
-	"github.com/edsuuu/borda/internal/purge"
-	"github.com/edsuuu/borda/internal/serve"
-	"github.com/edsuuu/borda/internal/store"
+	"github.com/edsuuu/edgeling/internal/admin"
+	"github.com/edsuuu/edgeling/internal/cluster"
+	"github.com/edsuuu/edgeling/internal/config"
+	"github.com/edsuuu/edgeling/internal/engine"
+	"github.com/edsuuu/edgeling/internal/guard"
+	"github.com/edsuuu/edgeling/internal/metrics"
+	"github.com/edsuuu/edgeling/internal/origin"
+	"github.com/edsuuu/edgeling/internal/purge"
+	"github.com/edsuuu/edgeling/internal/serve"
+	"github.com/edsuuu/edgeling/internal/store"
 )
 
 func run(args []string) error {
@@ -66,7 +66,7 @@ func run(args []string) error {
 // load lê o -c do subcomando e o arquivo que ele aponta.
 func load(command string, args []string) (string, *config.Config, error) {
 	flags := flag.NewFlagSet(command, flag.ContinueOnError)
-	path := flags.String("c", "borda.toml", "arquivo de configuração")
+	path := flags.String("c", "edgeling.toml", "arquivo de configuração")
 
 	if err := flags.Parse(args); err != nil {
 		return "", nil, err

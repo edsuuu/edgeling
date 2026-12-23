@@ -9,8 +9,8 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/edsuuu/borda/internal/config"
-	"github.com/edsuuu/borda/internal/purge"
+	"github.com/edsuuu/edgeling/internal/config"
+	"github.com/edsuuu/edgeling/internal/purge"
 )
 
 func (e *edge) purge(t *testing.T, kind, value string) {
@@ -94,7 +94,7 @@ func TestPurgeDuringRevalidation(t *testing.T) {
 
 		got := e.get()
 
-		if status := got.header.Get("Cache-Status"); string(got.body) != "v3" || !strings.HasPrefix(status, "borda; fwd=miss") {
+		if status := got.header.Get("Cache-Status"); string(got.body) != "v3" || !strings.HasPrefix(status, "edgeling; fwd=miss") {
 			t.Errorf("body = %q, Cache-Status = %q", got.body, status)
 		}
 

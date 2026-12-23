@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/edsuuu/borda/internal/config"
+	"github.com/edsuuu/edgeling/internal/config"
 )
 
 func newGuard() *Guard {
@@ -97,8 +97,8 @@ func TestGuardTargets(t *testing.T) {
 
 func TestGuardRemovesClusterHeaders(t *testing.T) {
 	r := request(http.MethodGet, "/")
-	r.Header.Set("Borda-Client-IP", "10.0.0.1")
-	r.Header.Set("Borda-Proto", "https")
+	r.Header.Set("Edgeling-Client-IP", "10.0.0.1")
+	r.Header.Set("Edgeling-Proto", "https")
 
 	admission := newGuard().Admit(r)
 
@@ -135,7 +135,7 @@ func TestHeaderClasses(t *testing.T) {
 			"X-Original-URL", "X-Rewrite-URL", "x-rewrite-url",
 			"X-HTTP-Method-Override", "X-HTTP-Method", "X-Method-Override",
 			"Connection", "Keep-Alive", "TE", "Trailer", "Transfer-Encoding", "Upgrade", "Proxy-Authorization",
-			"Via", "Borda-Proto", "borda-client-ip",
+			"Via", "Edgeling-Proto", "edgeling-client-ip",
 			"X_Forwarded_Host", "x_original_url", "X-Forwarded_For", "User_Agent", "Accept_Language",
 		},
 		config.HeaderUnknown: {"X-Api-Key", "X-Inertia", "RSC", "X-Real-IP", "X_Api_Key", "Section", "Iffy"},

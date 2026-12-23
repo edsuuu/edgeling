@@ -13,10 +13,10 @@ import (
 	"time"
 )
 
-// TestMain deixa o binário de teste se passar pela borda, para sinais atingirem um processo à parte.
+// TestMain deixa o binário de teste se passar pelo edgeling, para sinais atingirem um processo à parte.
 func TestMain(m *testing.M) {
-	if path := os.Getenv("BORDA_TEST_RUN"); path != "" {
-		os.Args = []string{"borda", "run", "-c", path}
+	if path := os.Getenv("EDGELING_TEST_RUN"); path != "" {
+		os.Args = []string{"edgeling", "run", "-c", path}
 		main()
 
 		return
@@ -58,7 +58,7 @@ func feed(t *testing.T, path, text string, before func()) {
 func TestHangupDuringStartupReloads(t *testing.T) {
 	old, next := upstream(t, "antiga"), upstream(t, "nova")
 	dir := t.TempDir()
-	path := filepath.Join(dir, "borda.toml")
+	path := filepath.Join(dir, "edgeling.toml")
 
 	// Com um FIFO no lugar do arquivo, a subida fica parada lendo a configuração até o teste escrever.
 	if err := syscall.Mkfifo(path, 0o600); err != nil {
@@ -71,7 +71,7 @@ func TestHangupDuringStartupReloads(t *testing.T) {
 	}
 
 	child := exec.Command(os.Args[0])
-	child.Env = append(os.Environ(), "BORDA_TEST_RUN="+path)
+	child.Env = append(os.Environ(), "EDGELING_TEST_RUN="+path)
 	output, err := child.StdoutPipe()
 
 	if err != nil {

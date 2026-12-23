@@ -15,7 +15,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/edsuuu/borda/internal/config"
+	"github.com/edsuuu/edgeling/internal/config"
 )
 
 // varying responde com o valor do cabeçalho e o declara no Vary.
@@ -49,7 +49,7 @@ func TestVaryFirstRequestForwardsHeader(t *testing.T) {
 				t.Errorf("fetches = %d, want %d", e.fetches.Load(), test.first)
 			}
 
-			if resp, body := e.get(t, "/", test.header, test.value); body != "valor="+test.value || !strings.HasPrefix(resp.Header.Get("Cache-Status"), "borda; hit") {
+			if resp, body := e.get(t, "/", test.header, test.value); body != "valor="+test.value || !strings.HasPrefix(resp.Header.Get("Cache-Status"), "edgeling; hit") {
 				t.Errorf("second: %q %q", resp.Header.Get("Cache-Status"), body)
 			}
 
@@ -75,15 +75,15 @@ func TestVaryCoversEveryUnknownHeader(t *testing.T) {
 	for range 2 {
 		resp, _ := e.get(t, "/", "X-Foo", "a", "X-Evil", "1")
 
-		if got := resp.Header.Get("Cache-Status"); !strings.HasPrefix(got, "borda; fwd=bypass") || strings.Contains(got, "stored") {
+		if got := resp.Header.Get("Cache-Status"); !strings.HasPrefix(got, "edgeling; fwd=bypass") || strings.Contains(got, "stored") {
 			t.Errorf("Cache-Status = %q", got)
 		}
 	}
 
-	e.expectMetric(t, "borda_store_objects 0")
+	e.expectMetric(t, "edgeling_store_objects 0")
 }
 
-// O Vary que muda a cada resposta não pode prender a borda refazendo a busca.
+// O Vary que muda a cada resposta não pode prender o edgeling refazendo a busca.
 func TestVaryRefetchesOnlyOnce(t *testing.T) {
 	var count atomic.Int64
 
@@ -122,7 +122,7 @@ func TestApiKeyPassesThrough(t *testing.T) {
 
 	resp, body := e.get(t, "/api/pedidos", "X-Api-Key", "abc")
 
-	if resp.StatusCode != http.StatusOK || body != "abc 1" || resp.Header.Get("Cache-Status") != `borda; fwd=bypass; detail="header:x-api-key"` {
+	if resp.StatusCode != http.StatusOK || body != "abc 1" || resp.Header.Get("Cache-Status") != `edgeling; fwd=bypass; detail="header:x-api-key"` {
 		t.Errorf("status = %d, body = %q, Cache-Status = %q", resp.StatusCode, body, resp.Header.Get("Cache-Status"))
 	}
 
@@ -143,7 +143,7 @@ func TestApiKeyPassesThrough(t *testing.T) {
 		t.Errorf("without the key: status = %d", resp.StatusCode)
 	}
 
-	e.expectMetric(t, "borda_store_objects 0")
+	e.expectMetric(t, "edgeling_store_objects 0")
 }
 
 func TestGzipOnlyOrigin(t *testing.T) {
@@ -216,7 +216,7 @@ func TestSiteHeaderLists(t *testing.T) {
 	for i, trace := range []string{"1", "2"} {
 		resp, body := e.get(t, "/", "X-Requested-With", "fetch", "X-Amzn-Trace-Id", trace)
 
-		if hit := strings.HasPrefix(resp.Header.Get("Cache-Status"), "borda; hit"); body != "fetch|" || hit != (i == 1) {
+		if hit := strings.HasPrefix(resp.Header.Get("Cache-Status"), "edgeling; hit"); body != "fetch|" || hit != (i == 1) {
 			t.Errorf("request %d: %q %q", i+1, resp.Header.Get("Cache-Status"), body)
 		}
 	}

@@ -5,7 +5,7 @@ import (
 	"flag"
 	"fmt"
 
-	"github.com/edsuuu/borda/internal/cluster"
+	"github.com/edsuuu/edgeling/internal/cluster"
 )
 
 // clusterCommand cria os certificados que os nós usam para falar entre si.

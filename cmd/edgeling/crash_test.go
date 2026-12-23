@@ -15,12 +15,12 @@ import (
 	"time"
 )
 
-// serveChild sobe a borda em um processo à parte e devolve o endereço público.
+// serveChild sobe o edgeling em um processo à parte e devolve o endereço público.
 func serveChild(t *testing.T, path string) (*exec.Cmd, string) {
 	t.Helper()
 
 	child := exec.Command(os.Args[0])
-	child.Env = append(os.Environ(), "BORDA_TEST_RUN="+path)
+	child.Env = append(os.Environ(), "EDGELING_TEST_RUN="+path)
 	stdout, err := child.StdoutPipe()
 
 	if err != nil {
@@ -60,7 +60,7 @@ func serveChild(t *testing.T, path string) (*exec.Cmd, string) {
 		}
 	}
 
-	t.Fatal("a borda não subiu")
+	t.Fatal("o edgeling não subiu")
 
 	return nil, ""
 }
@@ -86,7 +86,7 @@ func TestKillDuringWrite(t *testing.T) {
 	t.Cleanup(func() { close(release) })
 
 	dir := t.TempDir()
-	path := filepath.Join(dir, "borda.toml")
+	path := filepath.Join(dir, "edgeling.toml")
 	writeWithToken(t, path, "127.0.0.1:0", "segredo-de-teste", origin.URL)
 
 	ask := func(address string) *http.Response {
@@ -132,7 +132,7 @@ func TestKillDuringWrite(t *testing.T) {
 	response := ask(address)
 	body, err := io.ReadAll(response.Body)
 
-	if err != nil || string(body) != "inteiro" || response.Header.Get("Cache-Status") != "borda; fwd=miss; stored" {
+	if err != nil || string(body) != "inteiro" || response.Header.Get("Cache-Status") != "edgeling; fwd=miss; stored" {
 		t.Errorf("body = %d bytes, Cache-Status = %q, err = %v", len(body), response.Header.Get("Cache-Status"), err)
 	}
 }

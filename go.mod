@@ -1,4 +1,4 @@
-module github.com/edsuuu/borda
+module github.com/edsuuu/edgeling
 
 go 1.27.5
 

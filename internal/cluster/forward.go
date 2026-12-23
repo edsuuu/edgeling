@@ -12,8 +12,8 @@ import (
 
 // Cabeçalhos do salto entre nós. O guard apaga os que vierem de um cliente; aqui eles só chegam por mTLS.
 const (
-	headerClientIP = "Borda-Client-Ip"
-	headerProto    = "Borda-Proto"
+	headerClientIP = "Edgeling-Client-Ip"
+	headerProto    = "Edgeling-Proto"
 )
 
 var (

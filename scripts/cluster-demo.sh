@@ -9,7 +9,7 @@ source scripts/lib.sh
 export GOMAXPROCS="${GOMAXPROCS:-2}" GOFLAGS="${GOFLAGS:--p=2}"
 
 require_free_port 4150 4151 4152 4153 4154 4155 4156 4157 4158 4159
-WORK=$(mktemp -d /tmp/borda-XXXXXX)
+WORK=$(mktemp -d /tmp/edgeling-XXXXXX)
 
 fail() {
     echo "FALHOU: $1" >&2
@@ -17,8 +17,8 @@ fail() {
     exit 1
 }
 
-echo "compilando a borda..."
-go build -o "$WORK/borda" ./cmd/borda
+echo "compilando o edgeling..."
+go build -o "$WORK/edgeling" ./cmd/edgeling
 
 # O GET devolve o conteúdo de corpo.txt; o POST o troca por "publicado".
 cat >"$WORK/origem.py" <<'PY'
@@ -55,8 +55,8 @@ PY
 
 printf 'primeiro' >"$WORK/corpo.txt"
 printf 'token-da-demo' >"$WORK/admin.token"
-"$WORK/borda" cluster init -dir "$WORK" >/dev/null
-"$WORK/borda" cluster cert -dir "$WORK" --host 127.0.0.1 >/dev/null
+"$WORK/edgeling" cluster init -dir "$WORK" >/dev/null
+"$WORK/edgeling" cluster cert -dir "$WORK" --host 127.0.0.1 >/dev/null
 
 public_port() { echo $((4148 + 3 * $1)); }
 admin_port() { echo $((4149 + 3 * $1)); }
@@ -92,7 +92,7 @@ done
 NODE_PIDS=()
 
 start_node() {
-    start "$WORK/borda" run -c "$WORK/no$1.toml" >>"$WORK/no$1.log"
+    start "$WORK/edgeling" run -c "$WORK/no$1.toml" >>"$WORK/no$1.log"
     NODE_PIDS[$1]=$!
 }
 
@@ -110,7 +110,7 @@ wait_cluster() {
     for node in 1 2 3; do
         wait_port "$(admin_port "$node")"
         for attempt in $(seq 300); do
-            up=$(metric "$node" borda_peer_up | grep -c ' 1$' || true)
+            up=$(metric "$node" edgeling_peer_up | grep -c ' 1$' || true)
             [[ $up == 2 ]] && continue 2
             sleep 0.1
         done
@@ -149,7 +149,7 @@ echo "origem=$(fetches)"
 
 owner=""
 for node in 1 2 3; do
-    [[ $(metric "$node" borda_store_objects) == "borda_store_objects 1" ]] && owner=$node
+    [[ $(metric "$node" edgeling_store_objects) == "edgeling_store_objects 1" ]] && owner=$node
 done
 [[ -n $owner ]] || fail "nenhum nó guardou o objeto"
 survivors=$(echo 1 2 3 | tr -d "$owner")
@@ -182,7 +182,7 @@ echo "5xx=$errors depois da queda"
 printf 'segundo' >"$WORK/corpo.txt"
 set -- $survivors
 echo "purge no nó $1 com o nó $owner fora"
-"$WORK/borda" purge -c "$WORK/no$1.toml" --url http://demo.test/artigo
+"$WORK/edgeling" purge -c "$WORK/no$1.toml" --url http://demo.test/artigo
 start_node "$owner"
 wait_port "$(public_port "$owner")"
 [[ $(request "$owner") == 200 && $(cat "$WORK/resposta.$owner") == segundo ]] || fail "o nó que voltou serviu o conteúdo de antes do purge"
@@ -193,7 +193,7 @@ wait_cluster
 printf 'terceiro' >"$WORK/corpo.txt"
 [[ $(seen_in segundo) == 3 ]] || fail "sem purge, o cache devia continuar valendo"
 echo "purge no nó 2"
-"$WORK/borda" purge -c "$WORK/no2.toml" --url http://demo.test/artigo
+"$WORK/edgeling" purge -c "$WORK/no2.toml" --url http://demo.test/artigo
 seen=$(seen_in terceiro)
 echo "purge visto em $seen/3"
 [[ $seen == 3 ]] || fail "um nó serviu o conteúdo purgado"
@@ -205,7 +205,7 @@ echo "POST invalidou em $seen/3"
 [[ $seen == 3 ]] || fail "um nó serviu o conteúdo de antes do POST"
 
 printf 'antigo' >"$WORK/corpo.txt"
-"$WORK/borda" purge -c "$WORK/no2.toml" --url http://demo.test/artigo
+"$WORK/edgeling" purge -c "$WORK/no2.toml" --url http://demo.test/artigo
 [[ $(seen_in antigo) == 3 ]] || fail "os três deviam ter o conteúdo de antes da escrita"
 set -- $survivors
 echo "kill -9 no nó $owner, POST no nó $1, kill -9 no nó $1, e o nó $owner volta só com o nó $2 de pé"

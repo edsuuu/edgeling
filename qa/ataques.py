@@ -58,7 +58,7 @@ class Origem(BaseHTTPRequestHandler):
         self.wfile.write(corpo)
 
     def enorme(self):
-        """Sem Content-Length, a borda só descobre no meio que o corpo passa de max_object_size."""
+        """Sem Content-Length, o edgeling só descobre no meio que o corpo passa de max_object_size."""
         self.send_response(200)
         self.send_header("Cache-Control", "max-age=600")
         self.send_header("Transfer-Encoding", "chunked")
@@ -115,7 +115,7 @@ def pede(caminho, cabecalhos=None, host="site.test", conexao=None, metodo="GET",
 
 
 def cru(pedido):
-    """Manda bytes como estão e devolve tudo o que voltar até a borda fechar ou calar."""
+    """Manda bytes como estão e devolve tudo o que voltar até o edgeling fechar ou calar."""
     with socket.create_connection(("127.0.0.1", PUBLICO), timeout=3) as soquete:
         soquete.sendall(pedido)
         recebido = b""
@@ -205,7 +205,7 @@ def cliente_parado(_):
 
 def ssrf(_):
     status, cache, _ = pede("/interno", host="local.test")
-    bloqueadas = metrica("borda_origin_blocked_total")
+    bloqueadas = metrica("edgeling_origin_blocked_total")
     confere("origem por nome que resolve para loopback", status == 502 and not buscas["/interno"] and bloqueadas == 1,
             f"status={status}, Cache-Status={cache!r}, origem={buscas['/interno']}, bloqueadas={bloqueadas:.0f}")
 
@@ -258,7 +258,7 @@ def variantes(processo):
         return status == 200 and corpo == f"/idioma {idioma}".encode()
 
     certas = sum(em_paralelo(10_000, um))
-    objetos = metrica("borda_store_objects")
+    objetos = metrica("edgeling_store_objects")
     confere("10.000 variantes de Accept-Language", certas == 10_000 and objetos <= 64,
             f"respostas com o próprio idioma={certas}, objetos guardados={objetos:.0f}, "
             f"memória {antes} -> {memoria(processo)} MB")
@@ -266,7 +266,7 @@ def variantes(processo):
 
 def inventados(processo):
     pede("/inventado")
-    antes, objetos_antes = memoria(processo), metrica("borda_store_objects")
+    antes, objetos_antes = memoria(processo), metrica("edgeling_store_objects")
 
     def um(i, conexao):
         status, cache, _ = pede("/inventado", {f"X-Inventado-{i}": "1"}, conexao=conexao)
@@ -274,7 +274,7 @@ def inventados(processo):
         return status == 200 and "fwd=bypass" in cache
 
     diretas = sum(em_paralelo(10_000, um))
-    objetos = metrica("borda_store_objects")
+    objetos = metrica("edgeling_store_objects")
     _, _, texto = pede("/metrics", porta=ADMIN, host="127.0.0.1")
     _, cache, _ = pede("/inventado")
     confere("10.000 cabeçalhos inventados", diretas == 10_000 and objetos == objetos_antes and "hit" in cache,
@@ -298,7 +298,7 @@ def token_errado(_):
     saude, _, _ = pede("/healthz", porta=ADMIN, host="127.0.0.1")
     confere("purge com token errado em laço", status == {401: 2000} and "hit" in cache and saude == 200,
             f"status={dict(status)}, objeto depois={cache!r}, healthz={saude}, "
-            f"purges contados={metrica('borda_purges_total'):.0f}")
+            f"purges contados={metrica('edgeling_purges_total'):.0f}")
 
 
 def disco(_):
@@ -349,7 +349,7 @@ def origem_fora(_, servidor):
     servidor.shutdown()
     servidor.server_close()
     status, cache, _ = pede("/nunca-pedido")
-    confere("origem fora, sem cópia", status in (502, 504) and cache.startswith("borda"), f"status={status}, Cache-Status={cache!r}")
+    confere("origem fora, sem cópia", status in (502, 504) and cache.startswith("edgeling"), f"status={status}, Cache-Status={cache!r}")
     status, cache, _ = pede("/guardado")
     confere("origem fora, com cópia fresca", status == 200 and "hit" in cache, f"status={status}, Cache-Status={cache!r}")
 
@@ -376,13 +376,13 @@ def main():
 
     for nome in sys.argv[2:]:
         buscas.clear()
-        pasta = tempfile.mkdtemp(prefix="borda-", dir="/tmp")
+        pasta = tempfile.mkdtemp(prefix="edgeling-", dir="/tmp")
         os.chdir(pasta)
 
         with open("admin.token", "w") as arquivo:
             arquivo.write(TOKEN)
 
-        with open("borda.toml", "w") as arquivo:
+        with open("edgeling.toml", "w") as arquivo:
             arquivo.write(f"""[server]
 http = "127.0.0.1:{PUBLICO}"
 admin = "127.0.0.1:{ADMIN}"
@@ -405,8 +405,8 @@ origin = "http://localhost:4150"
         servidor = Servidor(("127.0.0.1", 4150), Origem)
         threading.Thread(target=servidor.serve_forever, daemon=True).start()
 
-        with open("borda.log", "w") as log:
-            processo = subprocess.Popen([binario, "run", "-c", "borda.toml"], stdout=log, stderr=log)
+        with open("edgeling.log", "w") as log:
+            processo = subprocess.Popen([binario, "run", "-c", "edgeling.toml"], stdout=log, stderr=log)
 
         try:
             for _ in range(100):
@@ -417,7 +417,7 @@ origin = "http://localhost:4150"
                     time.sleep(0.1)
 
             PROVAS[nome](processo, servidor) if nome == "origem-fora" else PROVAS[nome](processo)
-            confere(f"a borda continua de pé depois de '{nome}'", processo.poll() is None, f"pid ativo={processo.poll() is None}")
+            confere(f"o edgeling continua de pé depois de '{nome}'", processo.poll() is None, f"pid ativo={processo.poll() is None}")
         finally:
             processo.terminate()
             processo.wait(timeout=30)

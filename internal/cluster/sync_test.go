@@ -19,8 +19,8 @@ func storeStats(t *testing.T, n *node) (objects, bytes int) {
 	n.registry.WriteTo(&text)
 
 	for _, line := range strings.Split(text.String(), "\n") {
-		fmt.Sscanf(line, "borda_store_objects %d", &objects)
-		fmt.Sscanf(line, "borda_store_bytes %d", &bytes)
+		fmt.Sscanf(line, "edgeling_store_objects %d", &objects)
+		fmt.Sscanf(line, "edgeling_store_bytes %d", &bytes)
 	}
 
 	return objects, bytes

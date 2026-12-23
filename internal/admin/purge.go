@@ -8,9 +8,9 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/edsuuu/borda/internal/guard"
-	"github.com/edsuuu/borda/internal/metrics"
-	"github.com/edsuuu/borda/internal/purge"
+	"github.com/edsuuu/edgeling/internal/guard"
+	"github.com/edsuuu/edgeling/internal/metrics"
+	"github.com/edsuuu/edgeling/internal/purge"
 )
 
 // maxBody é o bastante para qualquer URL que o listener público aceite (16 KB de cabeçalhos).

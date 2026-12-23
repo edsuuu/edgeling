@@ -1,4 +1,4 @@
-# borda: validação
+# edgeling: validação
 
 Gerado por `./scripts/aceite.sh` em 2026-12-23 06:48, no commit b001346, go1.27.5 darwin/arm64, macOS 27.2.1.
 
@@ -33,12 +33,12 @@ Resultado: **17/17 passou**.
 - Não testado: o `git clone` do GitHub, porque o repositório não foi publicado
 
 ```
-compilando a borda...
+compilando o edgeling...
 
 $ curl -i http://demo.test:4151/
 HTTP/1.1 200 OK
 Cache-Control: max-age=60
-Cache-Status: borda; fwd=miss; stored
+Cache-Status: edgeling; fwd=miss; stored
 Content-Length: 15
 Content-Type: text/plain; charset=utf-8
 Date: Wed, 23 Dec 2026 09:42:51 GMT
@@ -51,7 +51,7 @@ HTTP/1.1 200 OK
 Accept-Ranges: bytes
 Age: 1
 Cache-Control: max-age=60
-Cache-Status: borda; hit; ttl=58
+Cache-Status: edgeling; hit; ttl=58
 Content-Length: 15
 Content-Type: text/plain; charset=utf-8
 Date: Wed, 23 Dec 2026 09:42:51 GMT
@@ -59,9 +59,9 @@ Server: BaseHTTP/0.6 Python/3.9.6
 
 olá da origem
 
-$ curl http://127.0.0.1:4152/metrics | grep borda_requests_total
-borda_requests_total{site="demo.test",cache="hit"} 1
-borda_requests_total{site="demo.test",cache="miss"} 1
+$ curl http://127.0.0.1:4152/metrics | grep edgeling_requests_total
+edgeling_requests_total{site="demo.test",cache="hit"} 1
+edgeling_requests_total{site="demo.test",cache="miss"} 1
 
 OK: 1 miss, 1 hit, origem=1
 ```
@@ -113,7 +113,7 @@ cache-tests: REPROVADO
 - Data: 2026-12-23 06:45
 
 ```
-ok  	github.com/edsuuu/borda/internal/rfc9111	0.304s	coverage: 99.6% of statements
+ok  	github.com/edsuuu/edgeling/internal/rfc9111	0.304s	coverage: 99.6% of statements
 ```
 
 ### 4. Coalescência: passou
@@ -130,10 +130,10 @@ ok  	github.com/edsuuu/borda/internal/rfc9111	0.304s	coverage: 99.6% of statemen
 --- PASS: TestCoalesceLeaderDisconnect (0.01s)
 --- PASS: TestCoalesceVaryMismatch (0.01s)
 --- PASS: TestCoalesceOriginFailureShared (0.01s)
-ok  	github.com/edsuuu/borda/internal/engine	8.530s
+ok  	github.com/edsuuu/edgeling/internal/engine	8.530s
 ok     1000 pedidos simultâneos a um recurso frio: origem=1, corpos completos=1000
 ok     seguidores recebem antes de o líder terminar: último primeiro byte em 0.52s, primeira resposta completa em 3.03s
-ok     a borda continua de pé depois de 'coalescencia': pid ativo=True
+ok     o edgeling continua de pé depois de 'coalescencia': pid ativo=True
 ```
 
 ### 5. Revalidação e stale: passou
@@ -147,12 +147,12 @@ ok     a borda continua de pé depois de 'coalescencia': pid ativo=True
 --- PASS: TestStaleWhileRevalidate (0.02s)
 --- PASS: TestStaleIfError (0.05s)
 --- PASS: TestMustRevalidateNeverStale (0.02s)
-ok  	github.com/edsuuu/borda/internal/engine	1.567s
+ok  	github.com/edsuuu/edgeling/internal/engine	1.567s
 ```
 
 ### 6. Purge: passou
 
-- Comando: `go test -race` nos testes de purge de `e2e`, `engine`, `admin` e `cmd/borda`
+- Comando: `go test -race` nos testes de purge de `e2e`, `engine`, `admin` e `cmd/edgeling`
 - Data: 2026-12-23 06:45
 - Não testado: queda de energia depois do `200`
 
@@ -163,16 +163,16 @@ ok  	github.com/edsuuu/borda/internal/engine	1.567s
 --- PASS: TestPurgeAuth (0.03s)
 --- PASS: TestPurgeUnknownHost404 (0.04s)
 --- PASS: TestPurgeDuringFlight (0.10s)
-ok  	github.com/edsuuu/borda/internal/e2e	2.040s
+ok  	github.com/edsuuu/edgeling/internal/e2e	2.040s
 --- PASS: TestPurgeFollowerOfOlderFlight (0.03s)
 --- PASS: TestPurgeDuringRevalidation (0.01s)
 --- PASS: TestPurgedObjectDoesNotCoverFailure (0.01s)
-ok  	github.com/edsuuu/borda/internal/engine	1.230s
+ok  	github.com/edsuuu/edgeling/internal/engine	1.230s
 --- PASS: TestJournalWriteFailure (0.01s)
 --- PASS: TestPurgeRequests (0.25s)
-ok  	github.com/edsuuu/borda/internal/admin	1.609s
+ok  	github.com/edsuuu/edgeling/internal/admin	1.609s
 --- PASS: TestPurgeCommand (0.05s)
-ok  	github.com/edsuuu/borda/cmd/borda	1.569s
+ok  	github.com/edsuuu/edgeling/cmd/edgeling	1.569s
 ```
 
 ### 7. Envenenamento de cache: passou
@@ -192,17 +192,17 @@ ok  	github.com/edsuuu/borda/cmd/borda	1.569s
 --- PASS: TestVaryCoversEveryUnknownHeader (0.01s)
 --- PASS: TestOriginHeaderKeyed (0.01s)
 --- PASS: TestSessionNeverShared (0.04s)
-ok  	github.com/edsuuu/borda/internal/e2e	1.841s
+ok  	github.com/edsuuu/edgeling/internal/e2e	1.841s
 --- PASS: TestCoalesceAuthorizationNotShared (0.02s)
-ok  	github.com/edsuuu/borda/internal/engine	1.359s
+ok  	github.com/edsuuu/edgeling/internal/engine	1.359s
 --- PASS: TestTargetMatchesAdmit (0.00s)
-ok  	github.com/edsuuu/borda/internal/guard	1.347s
+ok  	github.com/edsuuu/edgeling/internal/guard	1.347s
 --- PASS: TestKeyEqualsOriginTarget (0.01s)
 --- PASS: TestOriginIsNeverChosenByTheTarget (0.00s)
-ok  	github.com/edsuuu/borda/internal/origin	1.275s
+ok  	github.com/edsuuu/edgeling/internal/origin	1.275s
 --- PASS: TestDecideAuthorization (0.00s)
 --- PASS: TestStorable (0.00s)
-ok  	github.com/edsuuu/borda/internal/rfc9111	1.350s
+ok  	github.com/edsuuu/edgeling/internal/rfc9111	1.350s
 ```
 
 ### 8. SSRF: passou
@@ -214,18 +214,18 @@ ok  	github.com/edsuuu/borda/internal/rfc9111	1.350s
 --- PASS: TestBlocked (0.00s)
 --- PASS: TestDialControlRefusesUnreadableAddress (0.00s)
 --- PASS: TestDialGuardAfterDNS (0.00s)
-ok  	github.com/edsuuu/borda/internal/origin	1.364s
+ok  	github.com/edsuuu/edgeling/internal/origin	1.364s
 --- PASS: TestAdversarialOriginRedirectNotFollowed (0.01s)
 --- PASS: TestAdversarialPrivateOrigin502 (0.01s)
 --- PASS: TestE2EBlockedOrigin502 (0.01s)
 --- PASS: TestPurgeUnknownHost404 (0.02s)
-ok  	github.com/edsuuu/borda/internal/e2e	1.338s
+ok  	github.com/edsuuu/edgeling/internal/e2e	1.338s
 --- PASS: TestGuardTargets (0.00s)
-ok  	github.com/edsuuu/borda/internal/guard	1.330s
-ok     origem por nome que resolve para loopback: status=502, Cache-Status='borda; fwd=miss', origem=0, bloqueadas=1
+ok  	github.com/edsuuu/edgeling/internal/guard	1.330s
+ok     origem por nome que resolve para loopback: status=502, Cache-Status='edgeling; fwd=miss', origem=0, bloqueadas=1
 ok     CONNECT: ['HTTP/1.1 405 Method Not Allowed']
 ok     alvo em forma absoluta: ['HTTP/1.1 400 Bad Request']
-ok     a borda continua de pé depois de 'ssrf': pid ativo=True
+ok     o edgeling continua de pé depois de 'ssrf': pid ativo=True
 ```
 
 ### 9. Range e condicional do cliente: passou
@@ -236,7 +236,7 @@ ok     a borda continua de pé depois de 'ssrf': pid ativo=True
 ```
 --- PASS: TestCachedNon200KeepsStatus (0.04s)
 --- PASS: TestRangeAndConditionalFromCache (0.01s)
-ok  	github.com/edsuuu/borda/internal/e2e	1.429s
+ok  	github.com/edsuuu/edgeling/internal/e2e	1.429s
 ```
 
 ### 10. TLS: passou
@@ -251,7 +251,7 @@ ok  	github.com/edsuuu/borda/internal/e2e	1.429s
 --- PASS: TestHTTP2Negotiated (0.01s)
 --- PASS: TestReloadSwapsCertificate (0.02s)
 --- PASS: TestReloadInvalidKeepsOld (0.02s)
-ok  	github.com/edsuuu/borda/internal/serve	2.564s
+ok  	github.com/edsuuu/edgeling/internal/serve	2.564s
 ```
 
 ### 11. Métricas: passou
@@ -261,9 +261,9 @@ ok  	github.com/edsuuu/borda/internal/serve	2.564s
 
 ```
 --- PASS: TestMetricsExposition (0.00s)
-ok  	github.com/edsuuu/borda/internal/metrics	1.368s
+ok  	github.com/edsuuu/edgeling/internal/metrics	1.368s
 --- PASS: TestMetricsMatchTraffic (0.01s)
-ok  	github.com/edsuuu/borda/internal/e2e	1.396s
+ok  	github.com/edsuuu/edgeling/internal/e2e	1.396s
 ```
 
 ### 12. Vários nós: passou
@@ -273,7 +273,7 @@ ok  	github.com/edsuuu/borda/internal/e2e	1.396s
 - Não testado: nós em máquinas ou redes diferentes e partição de rede
 
 ```
-compilando a borda...
+compilando o edgeling...
 30 requisições, alternando os 3 nós
 origem=1
 kill -9 no nó 2, dono do objeto, no meio de 200 requisições, e mais 30 aos outros dois
@@ -296,7 +296,7 @@ OK
 --- PASS: TestPurgeBroadcast (0.17s)
 --- PASS: TestRejoinCatchesUp (0.21s)
 --- PASS: TestUnsafeMethodInvalidatesOwner (0.26s)
-ok  	github.com/edsuuu/borda/internal/cluster	2.435s
+ok  	github.com/edsuuu/edgeling/internal/cluster	2.435s
 ```
 
 ### 13. Limite de disco: passou
@@ -309,10 +309,10 @@ ok  	github.com/edsuuu/borda/internal/cluster	2.435s
 --- PASS: TestImpossibleObjectEvictsNothing (0.00s)
 --- PASS: TestConcurrentWritesRespectMaxSize (2.21s)
 --- PASS: TestReopenWithSmallerLimit (0.01s)
-ok  	github.com/edsuuu/borda/internal/store	5.024s
+ok  	github.com/edsuuu/edgeling/internal/store	5.024s
 ok     200 MB em cache de 50 MB com 50 buscas simultâneas: respostas inteiras=200, maior tamanho visto em cache/=48.0 MB
 ok     os mais recentes continuam em cache: 10 dos 10 últimos guardados em hit, 200 guardados
-ok     a borda continua de pé depois de 'disco': pid ativo=True
+ok     o edgeling continua de pé depois de 'disco': pid ativo=True
 ```
 
 ### 14. Quedas: passou
@@ -324,14 +324,14 @@ ok     a borda continua de pé depois de 'disco': pid ativo=True
 ```
 --- PASS: TestKillDuringWrite (0.05s)
 --- PASS: TestReloadSwapsSitesAndOrigins (0.01s)
-ok  	github.com/edsuuu/borda/cmd/borda	1.458s
+ok  	github.com/edsuuu/edgeling/cmd/edgeling	1.458s
 --- PASS: TestRecoverAfterCrash (0.01s)
-ok  	github.com/edsuuu/borda/internal/store	1.382s
+ok  	github.com/edsuuu/edgeling/internal/store	1.382s
 --- PASS: TestReloadInvalidKeepsOld (0.06s)
-ok  	github.com/edsuuu/borda/internal/serve	1.430s
-ok     origem fora, sem cópia: status=502, Cache-Status='borda; fwd=miss'
-ok     origem fora, com cópia fresca: status=200, Cache-Status='borda; hit; ttl=598'
-ok     a borda continua de pé depois de 'origem-fora': pid ativo=True
+ok  	github.com/edsuuu/edgeling/internal/serve	1.430s
+ok     origem fora, sem cópia: status=502, Cache-Status='edgeling; fwd=miss'
+ok     origem fora, com cópia fresca: status=200, Cache-Status='edgeling; hit; ttl=598'
+ok     o edgeling continua de pé depois de 'origem-fora': pid ativo=True
 ```
 
 ### 15. Desempenho mínimo: passou
@@ -356,21 +356,21 @@ bench: OK
 - Não testado: os workflows no GitHub (CI, release e Pages) e a unidade systemd em Linux
 
 ```
-ok  	github.com/edsuuu/borda/cmd/borda	1.429s
-ok  	github.com/edsuuu/borda/internal/admin	1.563s
-ok  	github.com/edsuuu/borda/internal/cluster	8.247s
-ok  	github.com/edsuuu/borda/internal/config	1.278s
-ok  	github.com/edsuuu/borda/internal/e2e	4.721s
-?   	github.com/edsuuu/borda/internal/e2e/load	[no test files]
-?   	github.com/edsuuu/borda/internal/e2e/nocache	[no test files]
-ok  	github.com/edsuuu/borda/internal/engine	7.032s
-ok  	github.com/edsuuu/borda/internal/guard	1.228s
-ok  	github.com/edsuuu/borda/internal/metrics	1.369s
-ok  	github.com/edsuuu/borda/internal/origin	1.419s
-ok  	github.com/edsuuu/borda/internal/purge	7.410s
-ok  	github.com/edsuuu/borda/internal/rfc9111	1.366s
-ok  	github.com/edsuuu/borda/internal/serve	2.694s
-ok  	github.com/edsuuu/borda/internal/store	5.754s
+ok  	github.com/edsuuu/edgeling/cmd/edgeling	1.429s
+ok  	github.com/edsuuu/edgeling/internal/admin	1.563s
+ok  	github.com/edsuuu/edgeling/internal/cluster	8.247s
+ok  	github.com/edsuuu/edgeling/internal/config	1.278s
+ok  	github.com/edsuuu/edgeling/internal/e2e	4.721s
+?   	github.com/edsuuu/edgeling/internal/e2e/load	[no test files]
+?   	github.com/edsuuu/edgeling/internal/e2e/nocache	[no test files]
+ok  	github.com/edsuuu/edgeling/internal/engine	7.032s
+ok  	github.com/edsuuu/edgeling/internal/guard	1.228s
+ok  	github.com/edsuuu/edgeling/internal/metrics	1.369s
+ok  	github.com/edsuuu/edgeling/internal/origin	1.419s
+ok  	github.com/edsuuu/edgeling/internal/purge	7.410s
+ok  	github.com/edsuuu/edgeling/internal/rfc9111	1.366s
+ok  	github.com/edsuuu/edgeling/internal/serve	2.694s
+ok  	github.com/edsuuu/edgeling/internal/store	5.754s
 build linux/amd64
 build linux/arm64
 build darwin/arm64
@@ -387,22 +387,22 @@ site/assets/demo.mp4: 44.800000 s, usado na página com os quatro prints
 --- PASS: TestApiKeyPassesThrough (0.01s)
 --- PASS: TestGzipOnlyOrigin (0.03s)
 --- PASS: TestLastModifiedOnlyNotCached (0.01s)
-ok  	github.com/edsuuu/borda/internal/e2e	1.453s
+ok  	github.com/edsuuu/edgeling/internal/e2e	1.453s
 ```
 
 ## Ataques manuais: ok
 
-Comando: `python3 qa/ataques.py borda parado host transfer-encoding idiomas inventados token`.
+Comando: `python3 qa/ataques.py edgeling parado host transfer-encoding idiomas inventados token`.
 
 ```
-ok     um cliente que não lê não prende os outros da mesma busca: status=200, recebidos=41943040 de 41943040, em 61s, origem=1, Cache-Status='borda; fwd=miss; collapsed'
-ok     a borda continua de pé depois de 'parado': pid ativo=True
+ok     um cliente que não lê não prende os outros da mesma busca: status=200, recebidos=41943040 de 41943040, em 61s, origem=1, Cache-Status='edgeling; fwd=miss; collapsed'
+ok     o edgeling continua de pé depois de 'parado': pid ativo=True
 ok     Host b'site.test evil.test': ['HTTP/1.1 400 Bad Request: malformed Host header']
 ok     Host b'site .test': ['HTTP/1.1 400 Bad Request: malformed Host header']
 ok     Host b'site.test\tevil.test': ['HTTP/1.1 400 Bad Request: malformed Host header']
 ok     Host b'site.test\r\nHost: evil.test': ['HTTP/1.1 400 Bad Request']
 ok     nada chegou à origem: origem=0
-ok     a borda continua de pé depois de 'host': pid ativo=True
+ok     o edgeling continua de pé depois de 'host': pid ativo=True
 ok     duas linhas Transfer-Encoding: ['HTTP/1.1 501 Not Implemented']
 ok     chunked, chunked: ['HTTP/1.1 501 Not Implemented']
 ok     identity e chunked: ['HTTP/1.1 501 Not Implemented']
@@ -410,13 +410,13 @@ ok     espaço antes dos dois-pontos: ['HTTP/1.1 400 Bad Request: invalid header
 ok     nada chegou à origem: origem=0
 ok     a origem recebe um enquadramento só: pedidos à origem com os dois cabeçalhos=0
 ok     Content-Length junto de chunked: fecha a conexão depois de responder (RFC 9112 §6.1): respostas na mesma conexão=1, segundo pedido levado à origem=0
-ok     a borda continua de pé depois de 'transfer-encoding': pid ativo=True
+ok     o edgeling continua de pé depois de 'transfer-encoding': pid ativo=True
 ok     10.000 variantes de Accept-Language: respostas com o próprio idioma=10000, objetos guardados=64, memória 13 -> 19 MB
-ok     a borda continua de pé depois de 'idiomas': pid ativo=True
-ok     10.000 cabeçalhos inventados: passagens diretas=10000, objetos=1, linhas em /metrics=54, memória 13 -> 19 MB, pedido limpo='borda; hit; ttl=596'
-ok     a borda continua de pé depois de 'inventados': pid ativo=True
-ok     purge com token errado em laço: status={401: 2000}, objeto depois='borda; hit; ttl=598', healthz=200, purges contados=0
-ok     a borda continua de pé depois de 'token': pid ativo=True
+ok     o edgeling continua de pé depois de 'idiomas': pid ativo=True
+ok     10.000 cabeçalhos inventados: passagens diretas=10000, objetos=1, linhas em /metrics=54, memória 13 -> 19 MB, pedido limpo='edgeling; hit; ttl=596'
+ok     o edgeling continua de pé depois de 'inventados': pid ativo=True
+ok     purge com token errado em laço: status={401: 2000}, objeto depois='edgeling; hit; ttl=598', healthz=200, purges contados=0
+ok     o edgeling continua de pé depois de 'token': pid ativo=True
 ```
 
 ## Conferência manual
@@ -430,14 +430,14 @@ Clone novo em pasta temporária, com os blocos do README rodados sem alteração
 | Passo | Resultado | O que apareceu |
 |---|---|---|
 | 1. Compilar | passou, com ressalva | `go build` sem erro. O clone saiu do repositório local: o GitHub não foi testado |
-| 2 a 4. Origem, `borda.toml`, token, `check` e `run` | passou | `configuração válida: borda.toml` |
+| 2 a 4. Origem, `edgeling.toml`, token, `check` e `run` | passou | `configuração válida: edgeling.toml` |
 | 5. Dois pedidos | passou | `fwd=miss; stored` e depois `hit; ttl=59`, com uma busca na origem |
 | Purge `--url`, `--tag`, `--prefix`, `--all` | passou | `{"applied":["local"]}`; `--url` e `--all` levam o pedido seguinte a `fwd=miss; stored` |
 | Purge pela API | passou | `401` sem token, `200` com token, `404` para host desconhecido. No endereço público a rota não existe |
 | Tabela "Minha página não entra no cache" | passou | `HEAD` e `Range` sem cópia, `X-Api-Key`, `DELETE`, `GET` com corpo e `no-store` como descrito |
 | `Host` fora da configuração | passou | `421` |
 | `SIGHUP` com arquivo quebrado e depois corrigido | passou | a anterior continua valendo; depois `configuração recarregada` |
-| `toml` mínimo de produção, `borda.example.toml`, `cluster init` e `cert` | passou | aceitos por `borda check`; quatro arquivos criados |
+| `toml` mínimo de produção, `edgeling.example.toml`, `cluster init` e `cert` | passou | aceitos por `edgeling check`; quatro arquivos criados |
 | Instalação à mão com systemd | não testado | não há Linux nesta máquina |
 
 Onde travou: em nenhum passo.
@@ -465,7 +465,7 @@ Não testado por fora: rede privada, link-local, CGNAT e IPv4 mapeado do critér
 
 | Defeito | Agora |
 |---|---|
-| 1. Prova do critério 13 reprovava sem motivo | corrigido: `qa/ataques.py borda disco` deu 10 de 10 em cinco rodadas seguidas |
+| 1. Prova do critério 13 reprovava sem motivo | corrigido: `qa/ataques.py edgeling disco` deu 10 de 10 em cinco rodadas seguidas |
 | 2. `Content-Length` com `chunked` não fechava a conexão | corrigido: uma resposta, conexão fechada, o segundo pedido não chega à origem. `POST` comum continua reaproveitando a conexão |
 | 3. Teste do ACME fora do `check-repo.sh` | corrigido: roda com `-tags acme`. O CI no GitHub não foi testado |
 | 4. Três itens de "Fora da v1" ausentes do README | corrigido |
@@ -476,7 +476,7 @@ Não testado por fora: rede privada, link-local, CGNAT e IPv4 mapeado do critér
 
 | Hora | Resultado | Motivo do que falhou |
 |---|---|---|
-| 06:30 a 06:35 | 11/17 | critérios 4, 8, 10, 12, 13 e 14, todos com `address already in use`: outra sessão rodava as provas da borda nas mesmas portas |
+| 06:30 a 06:35 | 11/17 | critérios 4, 8, 10, 12, 13 e 14, todos com `address already in use`: outra sessão rodava as provas do edgeling nas mesmas portas |
 | 06:42 a 06:48 | 17/17 | nenhum; é a que está no topo deste arquivo |
 
 ### Defeitos, para o dev
@@ -492,13 +492,13 @@ Nenhum reprova um dos 17 critérios.
 **2. O token do purge nasce legível por todos (baixa).**
 
 - Passos: passo 3 do README, com o `umask` padrão `022`.
-- Esperado: `admin.token` legível só pelo dono, ou um aviso do `borda check`.
+- Esperado: `admin.token` legível só pelo dono, ou um aviso do `edgeling check`.
 - Obtido: permissão `0644`, sem aviso. Em servidor com outros usuários, qualquer um deles pode fazer purge.
 - Corrigido: o README cria o arquivo com `umask 077`.
 
 ### Vídeo, prints e página
 
-- `site/assets/demo.mp4` (44,8 s, 1040x640) e os quatro prints existem, estão em `site/index.html` e mostram a borda num terminal, com uma loja fictícia. Foram gravados antes das últimas correções. `qa/cenas.sh` rodado de novo no commit atual deu o mesmo texto nas quatro cenas, fora a data, então não foram regravados.
+- `site/assets/demo.mp4` (44,8 s, 1040x640) e os quatro prints existem, estão em `site/index.html` e mostram o edgeling num terminal, com uma loja fictícia. Foram gravados antes das últimas correções. `qa/cenas.sh` rodado de novo no commit atual deu o mesmo texto nas quatro cenas, fora a data, então não foram regravados.
 - Os números da primeira dobra foram medidos de novo com `docs/evidencias/design/medir.sh`: 130,5, 1,0, 129,3 e 128,6 ms. A página mostra 128,7, 0,9, 126,8 e 129,1.
 - A página foi servida em `127.0.0.1` e aberta no Chrome sem janela em 375 e 1440 px, nos dois temas: sem rolagem horizontal, sem erro no console, quatro imagens carregadas e vídeo tocando até o fim, a 16 vezes a velocidade.
 - Não testado: a página no GitHub Pages, em Safari ou Firefox, e o contraste.

@@ -111,7 +111,7 @@ func TestStoreReopen(t *testing.T) {
 
 	foreign := filepath.Join(dir, "tmp", "nao-e-meu")
 	os.WriteFile(foreign, nil, 0o600)
-	os.WriteFile(filepath.Join(dir, "tmp", "borda-resto.body"), []byte("x"), 0o600)
+	os.WriteFile(filepath.Join(dir, "tmp", "edgeling-resto.body"), []byte("x"), 0o600)
 
 	reopened, err := Open(dir, 1000)
 

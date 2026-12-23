@@ -9,7 +9,7 @@ import (
 	"strings"
 	"sync/atomic"
 
-	"github.com/edsuuu/borda/internal/config"
+	"github.com/edsuuu/edgeling/internal/config"
 )
 
 type Verdict int
@@ -78,10 +78,10 @@ func Target(requestURI string) (target string, ok bool) {
 	return parsed.RequestURI(), true
 }
 
-// Admit apaga de r os cabeçalhos Borda-*: só valem entre nós. Quem atende o listener do cluster os lê antes.
+// Admit apaga de r os cabeçalhos Edgeling-*: só valem entre nós. Quem atende o listener do cluster os lê antes.
 func (g *Guard) Admit(r *http.Request) Admission {
 	for name := range r.Header {
-		if strings.HasPrefix(name, "Borda-") {
+		if strings.HasPrefix(name, "Edgeling-") {
 			r.Header.Del(name)
 		}
 	}

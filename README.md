@@ -1,10 +1,10 @@
-# borda
+# edgeling
 
 Cache HTTP na frente do seu site, no seu servidor. Um binário Go, sem banco e sem serviço auxiliar: HTTPS, cache conforme a RFC 9111, purge, métricas Prometheus e vários nós dividindo o cache.
 
 [English version](README.en.md) · [Todas as opções](docs/configuracao.md) · [Limites conhecidos](#limites-conhecidos)
 
-A borda só guarda o que a origem manda guardar (`s-maxage`, `max-age` ou `Expires`). O resto passa direto. Requisição com cabeçalho que ela não conhece (uma chave de API, `X-Requested-With`) chega à origem com ele e não é respondida com o cache de outra pessoa.
+O edgeling só guarda o que a origem manda guardar (`s-maxage`, `max-age` ou `Expires`). O resto passa direto. Requisição com cabeçalho que ele não conhece (uma chave de API, `X-Requested-With`) chega à origem com ele e não é respondida com o cache de outra pessoa.
 
 ## Instalação em 5 passos
 
@@ -13,8 +13,8 @@ Precisa de Go 1.27 e, para este teste, de Python 3 fazendo o papel do seu site. 
 1. Compile.
 
 ```sh
-git clone https://github.com/edsuuu/borda && cd borda
-go build -trimpath -o borda ./cmd/borda
+git clone https://github.com/edsuuu/edgeling && cd edgeling
+go build -trimpath -o edgeling ./cmd/edgeling
 ```
 
 2. Suba uma origem de teste, em outro terminal. Ela marca a resposta com `max-age=60`.
@@ -32,10 +32,10 @@ class Origem(BaseHTTPRequestHandler):
 ThreadingHTTPServer(("127.0.0.1", 4150), Origem).serve_forever()'
 ```
 
-3. Escreva o `borda.toml` e o token do purge.
+3. Escreva o `edgeling.toml` e o token do purge.
 
 ```sh
-cat > borda.toml <<'TOML'
+cat > edgeling.toml <<'TOML'
 [server]
 http = "127.0.0.1:4151"
 admin = "127.0.0.1:4152"
@@ -51,11 +51,11 @@ TOML
 (umask 077; openssl rand -hex 32 > admin.token)
 ```
 
-4. Confira o arquivo e suba a borda.
+4. Confira o arquivo e suba o edgeling.
 
 ```sh
-./borda check -c borda.toml
-./borda run -c borda.toml
+./edgeling check -c edgeling.toml
+./edgeling run -c edgeling.toml
 ```
 
 5. Em outro terminal, peça duas vezes. A primeira resposta traz `fwd=miss; stored`, a segunda traz `hit`.
@@ -71,12 +71,12 @@ Toda resposta sai com o cabeçalho `Cache-Status`. Peça a página duas vezes e 
 
 | O que você lê | O que significa | O que fazer |
 |---|---|---|
-| `borda; hit; ttl=…` | Saiu do cache | Nada |
-| `borda; fwd=miss; stored` | Foi à origem e guardou | Peça de novo |
-| `borda; fwd=miss` sem `stored` | A resposta não pode ser guardada | A origem precisa mandar `max-age`, `s-maxage` ou `Expires`. Com `Set-Cookie`, `private`, `no-store` ou `Vary: *` ela nunca é guardada. `HEAD` (`curl -I`) e `Range` sem o objeto em cache também aparecem assim: confira com `GET` |
-| `borda; fwd=bypass; detail="header:nome"` | Passagem direta: chegou um cabeçalho que a borda não conhece | Ver abaixo |
-| `borda; fwd=bypass` | Método diferente de `GET` e `HEAD`, `GET` com corpo, WebSocket ou `Cache-Control: no-store` no pedido | É o esperado |
-| `borda; fwd=stale` | O objeto venceu e foi preciso voltar à origem | Aumente o prazo se isso for cedo demais |
+| `edgeling; hit; ttl=…` | Saiu do cache | Nada |
+| `edgeling; fwd=miss; stored` | Foi à origem e guardou | Peça de novo |
+| `edgeling; fwd=miss` sem `stored` | A resposta não pode ser guardada | A origem precisa mandar `max-age`, `s-maxage` ou `Expires`. Com `Set-Cookie`, `private`, `no-store` ou `Vary: *` ela nunca é guardada. `HEAD` (`curl -I`) e `Range` sem o objeto em cache também aparecem assim: confira com `GET` |
+| `edgeling; fwd=bypass; detail="header:nome"` | Passagem direta: chegou um cabeçalho que o edgeling não conhece | Ver abaixo |
+| `edgeling; fwd=bypass` | Método diferente de `GET` e `HEAD`, `GET` com corpo, WebSocket ou `Cache-Control: no-store` no pedido | É o esperado |
+| `edgeling; fwd=stale` | O objeto venceu e foi preciso voltar à origem | Aumente o prazo se isso for cedo demais |
 
 **Passagem direta** quer dizer que o pedido vai à origem com o cabeçalho desconhecido e a resposta vale só para quem pediu. Três saídas:
 
@@ -94,14 +94,14 @@ drop_headers = ["X-Amzn-Trace-Id"]
 
 ## Em produção
 
-`borda.toml` mínimo, em um servidor:
+`edgeling.toml` mínimo, em um servidor:
 
 ```toml
 [server]
 http = ":80"
 
 [cache]
-dir = "/var/cache/borda"
+dir = "/var/cache/edgeling"
 max_size = "20GB"
 
 [[site]]
@@ -113,30 +113,30 @@ Aponte o DNS do site para o servidor. Para HTTPS, `tls.mode = "files"` (seu cert
 
 No Linux com systemd, `deploy/install.sh` baixa o binário de uma release, confere o SHA-256 e instala o serviço.
 
-Enquanto não houver release publicada, instale à mão. Compile no servidor (passo 1 acima), grave o `borda.toml` de produção como `producao.toml` na pasta do repositório e rode:
+Enquanto não houver release publicada, instale à mão. Compile no servidor (passo 1 acima), grave o `edgeling.toml` de produção como `producao.toml` na pasta do repositório e rode:
 
 ```sh
-sudo useradd --system --user-group --no-create-home --shell /usr/sbin/nologin borda
-sudo install -m 0755 borda /usr/local/bin/borda
-sudo install -m 0644 deploy/borda.service /etc/systemd/system/borda.service
-sudo install -d -m 0755 /etc/borda
-sudo install -m 0640 -g borda producao.toml /etc/borda/borda.toml
-sudo -u borda /usr/local/bin/borda check -c /etc/borda/borda.toml
+sudo useradd --system --user-group --no-create-home --shell /usr/sbin/nologin edgeling
+sudo install -m 0755 edgeling /usr/local/bin/edgeling
+sudo install -m 0644 deploy/edgeling.service /etc/systemd/system/edgeling.service
+sudo install -d -m 0755 /etc/edgeling
+sudo install -m 0640 -g edgeling producao.toml /etc/edgeling/edgeling.toml
+sudo -u edgeling /usr/local/bin/edgeling check -c /etc/edgeling/edgeling.toml
 sudo systemctl daemon-reload
-sudo systemctl enable --now borda
+sudo systemctl enable --now edgeling
 ```
 
-A unidade roda como o usuário `borda` e cria `/var/cache/borda` sozinha. Certificados e o `admin.token`, se houver, também precisam ser legíveis por esse usuário.
+A unidade roda como o usuário `edgeling` e cria `/var/cache/edgeling` sozinha. Certificados e o `admin.token`, se houver, também precisam ser legíveis por esse usuário.
 
 ## Purge
 
 Precisa de `server.admin_token_file`. O `200` só sai depois de gravado em disco, e nenhum pedido novo recebe o conteúdo anterior.
 
 ```sh
-./borda purge -c borda.toml --url http://exemplo.test/
-./borda purge -c borda.toml --tag produto-42     # Surrogate-Key ou Cache-Tag da origem
-./borda purge -c borda.toml --prefix http://exemplo.test/blog/
-./borda purge -c borda.toml --all
+./edgeling purge -c edgeling.toml --url http://exemplo.test/
+./edgeling purge -c edgeling.toml --tag produto-42     # Surrogate-Key ou Cache-Tag da origem
+./edgeling purge -c edgeling.toml --prefix http://exemplo.test/blog/
+./edgeling purge -c edgeling.toml --all
 ```
 
 `--url` e `--prefix` comparam os bytes do caminho como o navegador os envia. Pela API: `POST /purge` no endereço de admin, com `Authorization: Bearer <token>` e `{"url": "…"}`, `{"tag": "…"}`, `{"prefix": "…"}` ou `{"all": true}`.
@@ -145,11 +145,11 @@ Precisa de `server.admin_token_file`. O `200` só sai depois de gravado em disco
 
 `GET /metrics` no endereço de admin (`127.0.0.1:9180` por padrão), em texto Prometheus. `GET /healthz` responde se o serviço está de pé.
 
-- `borda_requests_total{site,cache}`: acerto, falta, antigo, revalidado, passagem direta, coalescido, encaminhado e erro.
-- `borda_origin_requests_total{site,code}`, `borda_origin_duration_seconds`, `borda_origin_blocked_total`.
-- `borda_store_bytes`, `borda_store_objects`, `borda_store_evictions_total`, `borda_store_errors_total`.
-- `borda_request_duration_seconds`, `borda_response_bytes_total`, `borda_purges_total`, `borda_guard_rejected_total`.
-- Em cluster, `borda_peer_up{peer}` e `borda_peer_forward_total{peer,result}`.
+- `edgeling_requests_total{site,cache}`: acerto, falta, antigo, revalidado, passagem direta, coalescido, encaminhado e erro.
+- `edgeling_origin_requests_total{site,code}`, `edgeling_origin_duration_seconds`, `edgeling_origin_blocked_total`.
+- `edgeling_store_bytes`, `edgeling_store_objects`, `edgeling_store_evictions_total`, `edgeling_store_errors_total`.
+- `edgeling_request_duration_seconds`, `edgeling_response_bytes_total`, `edgeling_purges_total`, `edgeling_guard_rejected_total`.
+- Em cluster, `edgeling_peer_up{peer}` e `edgeling_peer_forward_total{peer,result}`.
 
 O log de acesso sai em JSON na saída padrão.
 
@@ -159,17 +159,17 @@ O mesmo binário em cada servidor. Cada objeto tem um nó dono; purge e `POST` e
 
 ```sh
 mkdir -p certs
-./borda cluster init -dir certs
-./borda cluster cert -dir certs --host 10.0.0.1     # um por nó
+./edgeling cluster init -dir certs
+./edgeling cluster cert -dir certs --host 10.0.0.1     # um por nó
 ```
 
 ```toml
 [cluster]
 self = "10.0.0.1:9181"
 peers = ["10.0.0.2:9181", "10.0.0.3:9181"]
-ca_file = "/etc/borda/cluster-ca.pem"
-cert_file = "/etc/borda/10.0.0.1.pem"
-key_file = "/etc/borda/10.0.0.1.key"
+ca_file = "/etc/edgeling/cluster-ca.pem"
+cert_file = "/etc/edgeling/10.0.0.1.pem"
+key_file = "/etc/edgeling/10.0.0.1.key"
 ```
 
 Cada nó é escrito em `peers` dos outros exatamente como em `self`. A porta do cluster fica aberta só entre os nós. `scripts/cluster-demo.sh` sobe três nós nesta máquina e derruba o dono no meio do tráfego.
@@ -207,11 +207,11 @@ Cluster:
 
 - Resposta que já começou a vir do nó dono é cortada se ele cair: o cliente precisa pedir de novo. Quem estava ligado direto ao nó que caiu também.
 - Nó que reinicia num cluster com escritas pode voltar com o cache frio.
-- Se todos os nós que sabem de uma escrita estiverem fora quando um ausente voltar, ele serve o antigo até um deles voltar ou o prazo acabar. Rode `borda purge --all` no nó que voltou.
+- Se todos os nós que sabem de uma escrita estiverem fora quando um ausente voltar, ele serve o antigo até um deles voltar ou o prazo acabar. Rode `edgeling purge --all` no nó que voltou.
 - Nó isolado que continua recebendo clientes serve o que tem até a rede voltar.
 - Tirar `[cluster]` de um nó e depois repor não avisa os outros do intervalo: rode `purge --all`.
 
-Fora da v1: HTTP/3, compressão ou transformação na borda, WAF e limite de taxa, DNS e anycast, ACME em cluster, descoberta de nós, réplica de objetos, purge suave e pré-aquecimento, regras de reescrita, TTL forçado por caminho, normalização de query, várias origens por site com health check, painel web e Windows.
+Fora da v1: HTTP/3, compressão ou transformação no nó, WAF e limite de taxa, DNS e anycast, ACME em cluster, descoberta de nós, réplica de objetos, purge suave e pré-aquecimento, regras de reescrita, TTL forçado por caminho, normalização de query, várias origens por site com health check, painel web e Windows.
 
 ### O que ainda não foi testado
 

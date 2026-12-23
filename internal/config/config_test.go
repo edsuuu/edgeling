@@ -16,7 +16,7 @@ max_size = "50MB"
 func load(t *testing.T, text string) (*Config, error) {
 	t.Helper()
 
-	path := filepath.Join(t.TempDir(), "borda.toml")
+	path := filepath.Join(t.TempDir(), "edgeling.toml")
 
 	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
 		t.Fatal(err)
@@ -102,7 +102,7 @@ func TestConfigRejects(t *testing.T) {
 }
 
 func TestExampleConfigLoads(t *testing.T) {
-	if _, err := Load("../../borda.example.toml"); err != nil {
+	if _, err := Load("../../edgeling.example.toml"); err != nil {
 		t.Fatal(err)
 	}
 }

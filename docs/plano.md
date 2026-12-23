@@ -1,10 +1,10 @@
-# borda: plano de implementação
+# edgeling: plano de implementação
 
 > Para quem executa: use `superpowers:subagent-driven-development` ou `superpowers:executing-plans`, tarefa por tarefa, com teste primeiro. Leia antes `docs/objetivo.md` e `docs/arquitetura.md`: este plano parte deles e não repete o que está lá. Segunda versão do plano: o que mudou depois da revisão está em `docs/decisoes.md`.
 
-**Objetivo:** um binário `borda` que serve sites por HTTPS com cache HTTP correto, purge, métricas e vários nós.
+**Objetivo:** um binário `edgeling` que serve sites por HTTPS com cache HTTP correto, purge, métricas e vários nós.
 
-**Arquitetura:** núcleo puro (`rfc9111`, regra de validade do purge, HRW) cercado por bordas finas (disco, origem, listeners, cluster). O `engine` orquestra. Cada tarefa fecha um pacote ou um conjunto de pacotes que ninguém mais edita em paralelo.
+**Arquitetura:** núcleo puro (`rfc9111`, regra de validade do purge, HRW) cercado por camadas finas (disco, origem, listeners, cluster). O `engine` orquestra. Cada tarefa fecha um pacote ou um conjunto de pacotes que ninguém mais edita em paralelo.
 
 **Stack:** Go 1.27.5, biblioteca padrão, `BurntSushi/toml` v1.6.0, `golang.org/x/crypto` v0.62.0. Teste: `testing/synctest`, `httptest`, `prometheus/common/expfmt`, Pebble v2.10.3, `http-tests/cache-tests` em `9cb2113` com `qa/cache-tests.patch`. Só em `qa/`, para prints e vídeo: `playwright-core` 1.66.1 e `@xterm/xterm` 6.0.0, com `package-lock.json`, usando o Google Chrome e o `ffmpeg` já instalados.
 
@@ -15,9 +15,9 @@
 - Esta máquina é dividida com outros times. A fila é o script `../programa/bin/vez` (caminho relativo à raiz do projeto), usado só nas provas deste plano, nunca dentro dos scripts do repositório.
 - Build, teste e carga: `PESADO` nas provas abaixo quer dizer `python3 ../programa/bin/vez pesado 3 env GOMAXPROCS=2 GOFLAGS=-p=2`. Todo teste roda com `-race -count=1`. Servidor nunca roda atrás da fila.
 - O que abre janela ou captura imagem roda atrás de `TELA`, que quer dizer `python3 ../programa/bin/vez tela 1`. Só a página do produto é capturada, em modo headless. Nada grava a tela do computador.
-- Portas fixas só de 4150 a 4159, em `127.0.0.1`, vindas de variáveis com padrão nessa faixa: origem 4150; nó 1 em 4151 (público), 4152 (admin) e 4153 (cluster); nó 2 em 4154 a 4156; nó 3 em 4157 a 4159. Pebble usa 4150 e 4151, com a borda em 4152. Teste em Go usa `httptest` em `127.0.0.1:0` (porta dada pelo sistema, não colide).
-- Script que sobe processo usa `scripts/lib.sh`: falha se a porta já estiver ocupada, guarda os PIDs que iniciou e encerra só esses na saída. Dois scripts de porta fixa não rodam ao mesmo tempo: `PORTAS` nas provas quer dizer `python3 ../programa/bin/vez bordaportas 1`.
-- Temporários só em pasta nova criada com `mktemp -d /tmp/borda-XXXXXX` (no macOS cai em `/private/tmp`; no CI Linux, em `/tmp`). Nunca usar nem apagar pasta que o script não criou.
+- Portas fixas só de 4150 a 4159, em `127.0.0.1`, vindas de variáveis com padrão nessa faixa: origem 4150; nó 1 em 4151 (público), 4152 (admin) e 4153 (cluster); nó 2 em 4154 a 4156; nó 3 em 4157 a 4159. Pebble usa 4150 e 4151, com o edgeling em 4152. Teste em Go usa `httptest` em `127.0.0.1:0` (porta dada pelo sistema, não colide).
+- Script que sobe processo usa `scripts/lib.sh`: falha se a porta já estiver ocupada, guarda os PIDs que iniciou e encerra só esses na saída. Dois scripts de porta fixa não rodam ao mesmo tempo: `PORTAS` nas provas quer dizer `python3 ../programa/bin/vez edgelingportas 1`.
+- Temporários só em pasta nova criada com `mktemp -d /tmp/edgeling-XXXXXX` (no macOS cai em `/private/tmp`; no CI Linux, em `/tmp`). Nunca usar nem apagar pasta que o script não criou.
 - Git local: `git init` na T1. Commits pequenos, só com os arquivos da tarefa (`git commit -- <arquivos>`), ao fim de cada passo verde. Sem push, sem publicar, sem reescrever histórico.
 - Nenhuma dependência além das citadas na stack, todas com versão travada. Sem `sudo`, sem instalar programa no sistema.
 - Código e identificadores em inglês; README, mensagens ao operador e documentação em português.
@@ -44,7 +44,7 @@ Resultado esperado no fim: os 17 critérios de `docs/objetivo.md` com comando e 
 | Origem corta a resposta no meio | T3 |
 | Relógio recua e objeto antigo sobrevive ao purge | T5, carimbo monotônico |
 | Origem em `127.0.0.1` (caso mais comum) contra o bloqueio de SSRF | T4, IP literal é intenção explícita |
-| Origem escrita como `localhost` | T4 e T5, aviso no `borda check` e na subida |
+| Origem escrita como `localhost` | T4 e T5, aviso no `edgeling check` e na subida |
 | Cliente manda `no-cache` em massa | T3, revalidação coalescida e chave por site |
 | `Vary` com valores infinitos | T3, teto de 64 variantes |
 | API com `X-Api-Key` e resposta `private` | T1 e T3, passagem direta |
@@ -77,13 +77,13 @@ Entradas que o objetivo implica e que quebram na mão de quem usa. Cada uma tem 
 
 **Papel:** dev-back · **Modelo:** sonnet · **Effort:** high · **Depende:** nada
 
-**Arquivos (criar):** `.gitignore`, `go.mod`, `cmd/borda/main.go`, `cmd/borda/run.go`, `internal/config/config.go`, `internal/config/config_test.go`, `internal/guard/guard.go`, `internal/origin/origin.go`, `internal/store/store.go`, `internal/store/store_test.go`, `internal/engine/engine.go`, `internal/metrics/metrics.go`, `internal/metrics/metrics_test.go`, `internal/admin/admin.go`, `internal/serve/serve.go`, `internal/e2e/e2e_test.go`, `scripts/lib.sh`, `scripts/demo.sh`, `borda.example.toml`, `qa/gravar.py`, `qa/player.html`, `qa/capturar.mjs`, `qa/package.json`, `qa/package-lock.json`.
+**Arquivos (criar):** `.gitignore`, `go.mod`, `cmd/edgeling/main.go`, `cmd/edgeling/run.go`, `internal/config/config.go`, `internal/config/config_test.go`, `internal/guard/guard.go`, `internal/origin/origin.go`, `internal/store/store.go`, `internal/store/store_test.go`, `internal/engine/engine.go`, `internal/metrics/metrics.go`, `internal/metrics/metrics_test.go`, `internal/admin/admin.go`, `internal/serve/serve.go`, `internal/e2e/e2e_test.go`, `scripts/lib.sh`, `scripts/demo.sh`, `edgeling.example.toml`, `qa/gravar.py`, `qa/player.html`, `qa/capturar.mjs`, `qa/package.json`, `qa/package-lock.json`.
 
-**Resultado:** `git init` e `.gitignore` (binário, `qa/node_modules/`, `qa/tmp/`). `borda run -c borda.toml` com um site faz proxy de `GET`, armazena em disco respostas com `Cache-Control: max-age` e serve acerto com `Age` e `Cache-Status`. `/metrics` e `/healthz` no listener de admin. Aqui nascem as costuras que as próximas tarefas preenchem, com implementação mínima e sem stubs vazios:
+**Resultado:** `git init` e `.gitignore` (binário, `qa/node_modules/`, `qa/tmp/`). `edgeling run -c edgeling.toml` com um site faz proxy de `GET`, armazena em disco respostas com `Cache-Control: max-age` e serve acerto com `Age` e `Cache-Status`. `/metrics` e `/healthz` no listener de admin. Aqui nascem as costuras que as próximas tarefas preenchem, com implementação mínima e sem stubs vazios:
 
 - `guard.Admit` acha o site pelo `Host`, monta a chave e classifica os cabeçalhos pela tabela da arquitetura, devolvendo os desconhecidos em `Admission.Unknown`.
 - `origin.NewRequest` copia a classe base mais os nomes recebidos em `extra`, e normaliza `Accept-Encoding`.
-- O `engine` trata requisição com `Unknown` não vazio como bypass (a T3 refina para passagem direta com gravação), soma toda recusa em `borda_guard_rejected_total{reason}` a partir de `Admission.Reason` e converte `origin.ErrBlockedAddress` em `502` somando `borda_origin_blocked_total{site}`. Assim a T4 não precisa tocar no `engine`.
+- O `engine` trata requisição com `Unknown` não vazio como bypass (a T3 refina para passagem direta com gravação), soma toda recusa em `edgeling_guard_rejected_total{reason}` a partir de `Admission.Reason` e converte `origin.ErrBlockedAddress` em `502` somando `edgeling_origin_blocked_total{site}`. Assim a T4 não precisa tocar no `engine`.
 - `Meta.Stamp` é o relógio em nanossegundos.
 - O caminho de prints e vídeo é provado já, com a saída da demo: `qa/gravar.py` roda um comando num pty e grava a saída com tempos (formato asciicast v2, só biblioteca padrão); `qa/player.html` mostra a gravação em xterm.js; `qa/capturar.mjs` abre a página no Chrome instalado (`playwright-core`, `channel: "chrome"`, headless, sem baixar navegador), avança a gravação em passos de 100 ms, fotografa cada passo e chama o `ffmpeg` do sistema para juntar em mp4. Se esse caminho não funcionar nesta máquina, a T1 para e registra o bloqueio em `docs/decisoes.md`, em vez de deixar para a T9.
 
@@ -142,16 +142,16 @@ func Run(ctx context.Context, cfg *config.Config, public, admin, cluster http.Ha
 ```
 
 **Testes que provam:**
-- `TestE2EMissThenHit`: duas requisições; a segunda traz `Cache-Status: borda; hit` e `Age`; contador da origem igual a 1.
-- `TestE2EUnknownHost421`: `Host` fora da configuração responde `421` e soma em `borda_guard_rejected_total`.
+- `TestE2EMissThenHit`: duas requisições; a segunda traz `Cache-Status: edgeling; hit` e `Age`; contador da origem igual a 1.
+- `TestE2EUnknownHost421`: `Host` fora da configuração responde `421` e soma em `edgeling_guard_rejected_total`.
 - `TestE2EUnknownHeaderBypass`: `GET` com `X-Api-Key` e resposta `max-age=60`: a origem recebe o cabeçalho, duas requisições geram duas buscas, `Cache-Status` traz `fwd=bypass` e `detail="header:x-api-key"`.
-- `TestE2EBlockedOrigin502`: `FetchFunc` devolve `ErrBlockedAddress`; resposta `502` e `borda_origin_blocked_total` igual a 1.
+- `TestE2EBlockedOrigin502`: `FetchFunc` devolve `ErrBlockedAddress`; resposta `502` e `edgeling_origin_blocked_total` igual a 1.
 - `TestStoreBeginCommitGet`: `.meta` e `.body` existem só depois do `Commit`; `Abort` não deixa nada.
 - `TestMetricsExposition`: a saída passa no parser `expfmt`.
-- `TestMetricsMatchTraffic`: 10 requisições ao mesmo recurso; `borda_requests_total{cache="miss"}` é 1 e `{cache="hit"}` é 9.
+- `TestMetricsMatchTraffic`: 10 requisições ao mesmo recurso; `edgeling_requests_total{cache="miss"}` é 1 e `{cache="hit"}` é 9.
 - `TestConfigRejects`: site sem `hosts`, origem sem esquema, host repetido em dois sites e `forward_headers` ou `drop_headers` com nome da classe base ou da classe que nunca segue dão erro com o nome do campo.
 
-**Prova:** `PESADO sh -c 'go vet ./... && go test -race -count=1 ./...' && PORTAS ./scripts/demo.sh && (cd qa && npm ci) && D=$(mktemp -d /tmp/borda-XXXXXX) && PORTAS python3 qa/gravar.py "$D/demo.cast" -- ./scripts/demo.sh && TELA node qa/capturar.mjs "$D/demo.cast" "$D/demo.mp4" && ffprobe -v error -show_entries format=duration "$D/demo.mp4"`
+**Prova:** `PESADO sh -c 'go vet ./... && go test -race -count=1 ./...' && PORTAS ./scripts/demo.sh && (cd qa && npm ci) && D=$(mktemp -d /tmp/edgeling-XXXXXX) && PORTAS python3 qa/gravar.py "$D/demo.cast" -- ./scripts/demo.sh && TELA node qa/capturar.mjs "$D/demo.cast" "$D/demo.mp4" && ffprobe -v error -show_entries format=duration "$D/demo.mp4"`
 Esperado: `ok` em todos os pacotes; última linha da demo `OK: 1 miss, 1 hit, origem=1`; duração do mp4 maior que zero; `git log --oneline` com os commits da tarefa.
 
 ---
@@ -230,11 +230,11 @@ func ResolveWarning(ctx context.Context, site config.Site, lookup func(context.C
 - `TestResolveWarning`: `http://localhost:3000` gera aviso com `allow_private_origin`; `http://127.0.0.1:3000` e nome público não geram; com `allow_private_origin = true` não gera.
 - `TestOriginRedirectNotFollowed`: `302` da origem chega ao cliente como `302`; o destino nunca recebe requisição.
 - `TestHeaderClasses`: tabela com um nome de cada classe, mais maiúsculas e minúsculas, `Sec-Fetch-Site` (base), `Sec-CH-UA` (descartável), `X-Api-Key` (desconhecido), nome em `forward_headers` (chaveado) e nome em `drop_headers` (descartável).
-- `TestRequestBuild`: de 14 cabeçalhos enviados (`X-Forwarded-Host`, `X-Original-URL`, `X-Rewrite-URL`, `X-HTTP-Method-Override`, `Forwarded`, `If-None-Match`, `Sec-CH-UA`, `DNT` e os da classe base), a origem recebe só a classe base e `Origin`; `X-Forwarded-For`, `X-Forwarded-Proto` e `X-Forwarded-Host` são os escritos pela borda; os nomes passados em `extra` seguem.
+- `TestRequestBuild`: de 14 cabeçalhos enviados (`X-Forwarded-Host`, `X-Original-URL`, `X-Rewrite-URL`, `X-HTTP-Method-Override`, `Forwarded`, `If-None-Match`, `Sec-CH-UA`, `DNT` e os da classe base), a origem recebe só a classe base e `Origin`; `X-Forwarded-For`, `X-Forwarded-Proto` e `X-Forwarded-Host` são os escritos pelo edgeling; os nomes passados em `extra` seguem.
 - `TestNormalizeAcceptEncoding`: `gzip, deflate, br` vira `br, gzip`; `gzip` vira `gzip`; `br;q=0, gzip` vira `gzip`; vazio e `deflate` viram `identity`.
 - `TestTransportNoAutoGzip`: origem que registra o `Accept-Encoding` recebido; requisição com `identity` chega como `identity`, e o corpo gzip da origem não é descomprimido pelo transporte.
 - `TestGuardHostNormalization`: `EXEMPLO.com:443.` acha o site; `exemplo.com.evil.test` não.
-- `TestGuardTargets`: alvo absoluto para outro host, `CONNECT`, `TRACE`, caminho com byte de controle ou `\` são recusados; cabeçalho `Borda-*` do público é removido.
+- `TestGuardTargets`: alvo absoluto para outro host, `CONNECT`, `TRACE`, caminho com byte de controle ou `\` são recusados; cabeçalho `Edgeling-*` do público é removido.
 - `TestGuardFatGetBypass`: `GET` com `Content-Length: 5` tem veredito `Bypass`.
 - `TestKeyEqualsOriginTarget`: para `//a`, `/a%2fb`, `/a;x=1`, `/a/..%2fb`, `/a?b=1&a=2`, a chave termina com os mesmos bytes que a origem recebeu.
 - `TestAdversarialUnkeyedHeaderNotCached` (e2e): a origem reflete `X-Forwarded-Host` no corpo; atacante envia o cabeçalho; a vítima recebe corpo sem o valor.
@@ -249,9 +249,9 @@ Esperado: `ok` em tudo.
 
 **Papel:** dev-back · **Modelo:** sonnet · **Effort:** medium · **Depende:** T1 (paralela a T2 e T4)
 
-**Arquivos:** modificar `internal/serve/serve.go`, `cmd/borda/main.go`, `cmd/borda/run.go`, `go.mod`, `go.sum`; criar `internal/serve/tls.go`, `internal/serve/tls_test.go`, `internal/serve/acme_test.go` (tag `acme`), `cmd/borda/check.go`, `deploy/borda.service`, `deploy/install.sh`.
+**Arquivos:** modificar `internal/serve/serve.go`, `cmd/edgeling/main.go`, `cmd/edgeling/run.go`, `go.mod`, `go.sum`; criar `internal/serve/tls.go`, `internal/serve/tls_test.go`, `internal/serve/acme_test.go` (tag `acme`), `cmd/edgeling/check.go`, `deploy/edgeling.service`, `deploy/install.sh`.
 
-**Resultado:** HTTPS com certificado por site (`GetCertificate` por SNI), HTTP/2, TLS mínimo 1.2. `SIGHUP` relê configuração e certificados e troca por ponteiro atômico; erro mantém o anterior. `SIGTERM` espera até 30 s. ACME por `autocert` com `HostPolicy` restrito aos hosts configurados, só em nó único. `redirect_http` por site. `borda check -c` valida o arquivo. Unidade systemd com `CAP_NET_BIND_SERVICE`, `CacheDirectory=borda`, `ProtectSystem=strict`, `NoNewPrivileges=yes`. `install.sh` baixa o binário da release, confere o SHA-256 e instala a unidade.
+**Resultado:** HTTPS com certificado por site (`GetCertificate` por SNI), HTTP/2, TLS mínimo 1.2. `SIGHUP` relê configuração e certificados e troca por ponteiro atômico; erro mantém o anterior. `SIGTERM` espera até 30 s. ACME por `autocert` com `HostPolicy` restrito aos hosts configurados, só em nó único. `redirect_http` por site. `edgeling check -c` valida o arquivo. Unidade systemd com `CAP_NET_BIND_SERVICE`, `CacheDirectory=edgeling`, `ProtectSystem=strict`, `NoNewPrivileges=yes`. `install.sh` baixa o binário da release, confere o SHA-256 e instala a unidade.
 
 **Testes que provam:**
 - `TestTLSBySNI`: dois sites, dois certificados; cada nome recebe o seu; nome desconhecido falha no handshake.
@@ -260,7 +260,7 @@ Esperado: `ok` em tudo.
 - `TestReloadInvalidKeepsOld`: TOML quebrado no `SIGHUP`; o serviço continua respondendo com a configuração anterior e registra o erro.
 - `TestGracefulShutdown`: resposta lenta em curso termina; nova conexão é recusada.
 - `TestACMEHostPolicy`: SNI fora da configuração não dispara emissão.
-- `TestACMEIssuesWithPebble` (tag `acme`): sobe Pebble em 4150 e 4151, a borda em 4152, emite e serve o certificado. Falha com mensagem clara se alguma porta estiver ocupada.
+- `TestACMEIssuesWithPebble` (tag `acme`): sobe Pebble em 4150 e 4151, o edgeling em 4152, emite e serve o certificado. Falha com mensagem clara se alguma porta estiver ocupada.
 
 **Prova:** `PESADO go test -race -count=1 ./internal/serve/ && PORTAS PESADO go test -count=1 -tags acme -run ACME ./internal/serve/ && sh -n deploy/install.sh`
 Esperado: `ok`. A unidade systemd não roda nesta máquina: fica provada pelo job `install-smoke` do CI (T8) e registrada como não testada localmente.
@@ -300,12 +300,12 @@ func (e *Engine) InvalidateAll()                 // purge total local: Clear e m
 func (e *Engine) OnInvalidate(f func(primaries []string)) // a T7 liga aqui o envio aos outros nós; chamado antes de responder
 ```
 
-**`scripts/cache-tests.sh`:** cria `D=$(mktemp -d /tmp/borda-XXXXXX)`, clona `http-tests/cache-tests` em `9cb2113` dentro de `D`, aplica `qa/cache-tests.patch` com `git apply` (falha se não aplicar), roda `npm ci` com o `package-lock.json` de `qa/` (a suíte não traz um), sobe o servidor da suíte em 4150, sobe a borda em `127.0.0.1:4151` com origem `http://127.0.0.1:4150` (IP literal) e cache em `D`, roda o `cli.mjs` da suíte com `npm_config_base=http://127.0.0.1:4151` e chama `node qa/cache-tests-classifica.mjs "$D/cache-tests" "$D/resultado.json" qa/cache-tests-esperado.json`. Usa `scripts/lib.sh`: falha se 4150 ou 4151 estiver ocupada e encerra só o que iniciou.
+**`scripts/cache-tests.sh`:** cria `D=$(mktemp -d /tmp/edgeling-XXXXXX)`, clona `http-tests/cache-tests` em `9cb2113` dentro de `D`, aplica `qa/cache-tests.patch` com `git apply` (falha se não aplicar), roda `npm ci` com o `package-lock.json` de `qa/` (a suíte não traz um), sobe o servidor da suíte em 4150, sobe o edgeling em `127.0.0.1:4151` com origem `http://127.0.0.1:4150` (IP literal) e cache em `D`, roda o `cli.mjs` da suíte com `npm_config_base=http://127.0.0.1:4151` e chama `node qa/cache-tests-classifica.mjs "$D/cache-tests" "$D/resultado.json" qa/cache-tests-esperado.json`. Usa `scripts/lib.sh`: falha se 4150 ou 4151 estiver ocupada e encerra só o que iniciou.
 
-- **O patch** (poucas linhas, conferido contra o código em `9cb2113`): em `test-engine/client/fetching.mjs`, os três `init.headers.push` de `Test-Name`, `Test-ID` e `Req-Num` viram um `User-Agent` que carrega o id do teste e o número da requisição; em `test-engine/server/handle-test.mjs`, as duas leituras de `request.headers['req-num']` passam a ler esse número do `User-Agent`; em `test-engine/server/server.mjs`, `server.listen(port)` vira `server.listen(port, '127.0.0.1')`; em `test-engine/client/test.mjs`, os testes de resposta `1xx` usam o `fetch` do mesmo `undici` de onde vem o `Agent` (com o do Node 24 eles param em `AbortError`, com ou sem a borda). Primeiro passo da tarefa: procurar com `grep -rn "test-id\|test-name\|req-num" test-engine/` qualquer outra leitura e cobri-la no patch.
+- **O patch** (poucas linhas, conferido contra o código em `9cb2113`): em `test-engine/client/fetching.mjs`, os três `init.headers.push` de `Test-Name`, `Test-ID` e `Req-Num` viram um `User-Agent` que carrega o id do teste e o número da requisição; em `test-engine/server/handle-test.mjs`, as duas leituras de `request.headers['req-num']` passam a ler esse número do `User-Agent`; em `test-engine/server/server.mjs`, `server.listen(port)` vira `server.listen(port, '127.0.0.1')`; em `test-engine/client/test.mjs`, os testes de resposta `1xx` usam o `fetch` do mesmo `undici` de onde vem o `Agent` (com o do Node 24 eles param em `AbortError`, com ou sem o edgeling). Primeiro passo da tarefa: procurar com `grep -rn "test-id\|test-name\|req-num" test-engine/` qualquer outra leitura e cobri-la no patch.
 - **O classificador** importa `determineTestResult` e `resultTypes` de `test-engine/lib/results.mjs` e a lista de testes de `tests/index.mjs` da cópia clonada (é o que o `cli.mjs` da suíte usa; `summary.mjs` não serve fora do navegador). Reprova, com código de saída diferente de zero, se: houver algum `fail`; houver `dependency_fail`, `setup_fail`, `harness_fail` ou `retry` cujo id não esteja em `qa/cache-tests-esperado.json` com motivo; `freshness-max-age` ou `vary-match` não der `pass`; ou, em algum dos quatro grupos, menos de 80% dos testes `required` e `optimal` derem `pass`. Grupos por arquivo da suíte: frescor (`cc-freshness.mjs`, `expires-freshness.mjs`), `Vary` (`vary.mjs`, `vary-parse.mjs`), validação (`conditional-etag.mjs`, `conditional-lm.mjs`, `update304.mjs`), invalidação (`invalidation.mjs`). Imprime uma linha por tipo de resultado e uma por grupo, e `cache-tests: OK` no fim.
-- **A lista de exceções** começa vazia. Só entra o que a borda recusa por decisão registrada (por exemplo os `heuristic-*-cached`, que são `optimal` e aparecem como `optional_fail`, fora da conta de reprovação). Exceção sem frase de motivo faz o classificador falhar.
-- **Controle negativo:** `scripts/cache-tests.sh --controle` troca a borda por `internal/e2e/nocache` (um `httputil.NewSingleHostReverseProxy` de uma dúzia de linhas) na mesma porta e exige que o classificador **reprove**. Se ele aprovar um proxy sem cache, o script sai com erro.
+- **A lista de exceções** começa vazia. Só entra o que o edgeling recusa por decisão registrada (por exemplo os `heuristic-*-cached`, que são `optimal` e aparecem como `optional_fail`, fora da conta de reprovação). Exceção sem frase de motivo faz o classificador falhar.
+- **Controle negativo:** `scripts/cache-tests.sh --controle` troca o edgeling por `internal/e2e/nocache` (um `httputil.NewSingleHostReverseProxy` de uma dúzia de linhas) na mesma porta e exige que o classificador **reprove**. Se ele aprovar um proxy sem cache, o script sai com erro.
 
 **Testes que provam:**
 - `TestCoalesceThousand`: 1000 goroutines, objeto de 4 MB em 40 pedaços; origem = 1; SHA-256 igual em todos; primeiro byte do seguidor mais lento antes de 50% do tempo total.
@@ -338,14 +338,14 @@ Esperado: `ok` nos três pacotes; `cache-tests: OK`; e, no controle, `controle: 
 
 **Papel:** dev-back · **Modelo:** sonnet · **Effort:** high · **Depende:** T3
 
-**Arquivos:** criar `internal/purge/marks.go`, `internal/purge/journal.go`, `internal/purge/marks_test.go`, `internal/store/lru.go`, `internal/store/recover.go`, `internal/store/lru_test.go`, `internal/admin/purge.go`, `internal/admin/purge_test.go`, `cmd/borda/purge.go`, `internal/e2e/purge_test.go`, `scripts/bench.sh`; modificar `internal/engine/engine.go`, `internal/engine/flight.go`, `internal/store/store.go`, `internal/admin/admin.go`, `cmd/borda/main.go`, `cmd/borda/run.go`, `cmd/borda/check.go`.
+**Arquivos:** criar `internal/purge/marks.go`, `internal/purge/journal.go`, `internal/purge/marks_test.go`, `internal/store/lru.go`, `internal/store/recover.go`, `internal/store/lru_test.go`, `internal/admin/purge.go`, `internal/admin/purge_test.go`, `cmd/edgeling/purge.go`, `internal/e2e/purge_test.go`, `scripts/bench.sh`; modificar `internal/engine/engine.go`, `internal/engine/flight.go`, `internal/store/store.go`, `internal/admin/admin.go`, `cmd/edgeling/main.go`, `cmd/edgeling/run.go`, `cmd/edgeling/check.go`.
 
-**Resultado:** seções "Purge" e "Armazenamento" da arquitetura completas. `borda purge --url|--tag|--prefix|--all`. `engine.New` ganha `*purge.Marks`. `Meta.Stamp` passa a vir de `Marks.Stamp()` no início da busca. E os pontos que a revisão cobrou:
+**Resultado:** seções "Purge" e "Armazenamento" da arquitetura completas. `edgeling purge --url|--tag|--prefix|--all`. `engine.New` ganha `*purge.Marks`. `Meta.Stamp` passa a vir de `Marks.Stamp()` no início da busca. E os pontos que a revisão cobrou:
 
 - `Marks.Apply` grava no diário e faz `fsync` antes de devolver; erro de gravação mantém a marca em memória e volta como erro, que a API transforma em `500`.
 - Marca por URL e por prefixo ignora o esquema. A API normaliza o host com `guard.NormalizeHost` e responde `404` para host fora da configuração, sem abrir conexão.
 - Os bytes em escrita contam no uso do `store`: reserva no `Begin` quando há `Content-Length`, a cada `Write` quando não há. Sem espaço depois da expulsão, o `Writer` desiste e a entrega continua.
-- `borda check` e a subida chamam `origin.ResolveWarning` para cada site e imprimem o aviso.
+- `edgeling check` e a subida chamam `origin.ResolveWarning` para cada site e imprimem o aviso.
 - `scripts/bench.sh` mede o critério 15 com um gerador de carga em Go dentro de `internal/e2e` (sem ferramenta externa), em 4150 e 4151.
 
 **Interfaces que produz:**
@@ -381,9 +381,9 @@ func New(st *store.Store, g *guard.Guard, marks *purge.Marks, m *metrics.Registr
 - `TestConcurrentWritesRespectMaxSize`: `max_size` de 50 MB, 50 escritas simultâneas de 10 MB sem `Content-Length`; o tamanho de `objects/` mais `tmp/`, medido a cada pedaço, nunca passa de 50 MB; todos os clientes recebem o corpo inteiro.
 - `TestRecoverAfterCrash`: `.body` órfão, `.meta` com tamanho divergente e arquivo em `tmp/` somem na abertura.
 - `TestStoreWriteErrorServesPassThrough` (Foco de revisão).
-- `TestCheckWarnsLocalhostOrigin`: `borda check` com `origin = "http://localhost:3000"` sai com código zero e imprime o aviso com `allow_private_origin`.
+- `TestCheckWarnsLocalhostOrigin`: `edgeling check` com `origin = "http://localhost:3000"` sai com código zero e imprime o aviso com `allow_private_origin`.
 
-**Prova:** `PESADO sh -c "go test -race -count=1 ./internal/purge/ ./internal/store/ ./internal/admin/ ./cmd/borda/ && go test -race -count=1 -run Purge ./internal/e2e/" && PORTAS PESADO ./scripts/bench.sh`
+**Prova:** `PESADO sh -c "go test -race -count=1 ./internal/purge/ ./internal/store/ ./internal/admin/ ./cmd/edgeling/ && go test -race -count=1 -run Purge ./internal/e2e/" && PORTAS PESADO ./scripts/bench.sh`
 Esperado: `ok` e, no bench, `req/s >= 5000` e `p99 < 50ms`.
 
 ---
@@ -392,13 +392,13 @@ Esperado: `ok` e, no bench, `req/s >= 5000` e `p99 < 50ms`.
 
 **Papel:** dev-back · **Modelo:** opus · **Effort:** high · **Depende:** T5
 
-**Arquivos:** criar `internal/cluster/hrw.go`, `internal/cluster/peers.go`, `internal/cluster/forward.go`, `internal/cluster/sync.go`, `internal/cluster/certs.go`, um `_test.go` para cada, `cmd/borda/cluster.go`, `scripts/cluster-demo.sh`; modificar `cmd/borda/main.go`, `cmd/borda/run.go`, `internal/admin/purge.go`, `internal/engine/engine.go`.
+**Arquivos:** criar `internal/cluster/hrw.go`, `internal/cluster/peers.go`, `internal/cluster/forward.go`, `internal/cluster/sync.go`, `internal/cluster/certs.go`, um `_test.go` para cada, `cmd/edgeling/cluster.go`, `scripts/cluster-demo.sh`; modificar `cmd/edgeling/main.go`, `cmd/edgeling/run.go`, `internal/admin/purge.go`, `internal/engine/engine.go`.
 
-**Resultado:** seção "Vários nós" da arquitetura. `borda cluster init` e `borda cluster cert --host`. Listener de cluster com mTLS atende requisição encaminhada (direto no `engine`), `POST /cluster/purge`, `GET /cluster/purges?epoch=&index=` e `POST /cluster/invalidate`. Métricas `borda_peer_up` e `borda_peer_forward_total`. E os pontos que a revisão cobrou:
+**Resultado:** seção "Vários nós" da arquitetura. `edgeling cluster init` e `edgeling cluster cert --host`. Listener de cluster com mTLS atende requisição encaminhada (direto no `engine`), `POST /cluster/purge`, `GET /cluster/purges?epoch=&index=` e `POST /cluster/invalidate`. Métricas `edgeling_peer_up` e `edgeling_peer_forward_total`. E os pontos que a revisão cobrou:
 
 - **Invalidação por método entre nós:** `Cluster.Invalidate` é ligado em `engine.OnInvalidate`. Manda as chaves a todos os nós vivos, com limite de 2 s por nó, antes de a resposta da escrita sair. Envio que falha marca o nó como fora e soma no contador de não entregues daquele par.
 - **Quem volta:** a resposta de `/cluster/purges` leva o contador de não entregues para quem pergunta e a marca de incerto. Diferença em relação ao último valor visto, ou incerto, dispara `engine.InvalidateAll()` antes de `Ready()`.
-- **Esquema no salto:** `Forward` manda `Borda-Client-IP` e `Borda-Proto`; `ServeLocal` monta a chave e o `X-Forwarded-Proto` com o esquema de `Borda-Proto`. Os dois cabeçalhos só são aceitos no listener do cluster.
+- **Esquema no salto:** `Forward` manda `Edgeling-Client-IP` e `Edgeling-Proto`; `ServeLocal` monta a chave e o `X-Forwarded-Proto` com o esquema de `Edgeling-Proto`. Os dois cabeçalhos só são aceitos no listener do cluster.
 
 **Interfaces que produz:**
 
@@ -423,7 +423,7 @@ Enquanto `Ready()` for falso, o nó atende como falta (busca na origem, não lê
 - `TestOwnerStable`: 10.000 chaves e 3 nós; tirar um nó muda só as chaves dele (as demais mantêm o dono); distribuição entre 25% e 42% por nó.
 - `TestForwardOnce`: requisição que entra pelo listener do cluster nunca é reencaminhada.
 - `TestForwardFallback`: dono recusa conexão; o cliente recebe `200` atendido localmente; o nó fica marcado como fora.
-- `TestForwardKeepsScheme`: a mesma URL pedida por `http` no nó A e por `https` no nó A, com dono B: B guarda dois objetos, a origem recebe `X-Forwarded-Proto` `http` e `https`, e `Borda-Proto` vindo do listener público é ignorado.
+- `TestForwardKeepsScheme`: a mesma URL pedida por `http` no nó A e por `https` no nó A, com dono B: B guarda dois objetos, a origem recebe `X-Forwarded-Proto` `http` e `https`, e `Edgeling-Proto` vindo do listener público é ignorado.
 - `TestClusterRejectsWithoutClientCert`: sem certificado da CA do cluster, o handshake falha.
 - `TestPurgeBroadcast`: purge em A invalida em B e C; resposta `200` com os três em `applied`.
 - `TestPurgePendingWhenPeerDown`: C fora; resposta `202` com C em `pending`.
@@ -448,10 +448,10 @@ Esperado na demo: `origem=1`, `5xx=0 depois da queda`, `purge visto em 3/3`, `PO
 **Arquivos (criar):** `README.md`, `README.en.md`, `LICENSE` (Apache-2.0), `NOTICE`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `.github/ISSUE_TEMPLATE/bug.yml`, `.github/ISSUE_TEMPLATE/ideia.yml`, `.github/PULL_REQUEST_TEMPLATE.md`, `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `.github/workflows/pages.yml`, `docs/primeiras-tarefas.md`, `docs/configuracao.md`, `site/index.html`, `site/estilo.css`, `scripts/check-repo.sh`.
 
 **Resultado:**
-- README: o que é, instalação em 5 passos, `borda.toml` mínimo, purge, métricas, cluster, modelo de segurança e limites conhecidos.
+- README: o que é, instalação em 5 passos, `edgeling.toml` mínimo, purge, métricas, cluster, modelo de segurança e limites conhecidos.
 - O passo a passo do README tem um bloco "minha página não entra no cache": como ler `Cache-Status`, o que é passagem direta, quando usar `forward_headers` e `drop_headers`, e que a origem precisa mandar `max-age`, `s-maxage` ou `Expires`.
 - Limites conhecidos, além de "Fora da v1" e "Falhas": `s-maxage` proíbe servir o antigo, então `s-maxage=60, stale-while-revalidate=300` nunca serve stale (usar `max-age`); origem por nome que resolve para rede interna (`localhost`) precisa de `allow_private_origin` ou de IP literal; para `Cookie`, `User-Agent`, `Accept`, `Accept-Language`, `Referer` e `Sec-Fetch-*` a origem precisa declarar `Vary`; nó que reinicia num cluster com escritas pode voltar com o cache frio; página `private` ou `no-cache` com `ETag` volta sempre inteira, porque o condicional do cliente não segue para a origem. Os mesmos pontos em `docs/configuracao.md`, junto de cada opção.
-- CI: `go vet`, `go test -race -count=1 ./...`, build para linux/amd64, linux/arm64 e darwin/arm64, `scripts/cache-tests.sh` e `scripts/cache-tests.sh --controle`, e job `install-smoke` em Ubuntu que roda `deploy/install.sh` com o binário do próprio build, `systemctl start borda` e um `curl` de falta seguido de acerto.
+- CI: `go vet`, `go test -race -count=1 ./...`, build para linux/amd64, linux/arm64 e darwin/arm64, `scripts/cache-tests.sh` e `scripts/cache-tests.sh --controle`, e job `install-smoke` em Ubuntu que roda `deploy/install.sh` com o binário do próprio build, `systemctl start edgeling` e um `curl` de falta seguido de acerto.
 - Release por tag: binários e `SHA256SUMS`, com `go build -trimpath`.
 - Página: tokens e direção da arquitetura, seções "o que é", "como instala", "como prova" (prints e vídeo que a T9 grava em `site/assets/`), "limites". Sem recurso externo.
 - `docs/primeiras-tarefas.md`: pelo menos 8 itens tirados de "Fora da v1" e dos comentários `ponytail:`.

@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/edsuuu/borda/internal/config"
+	"github.com/edsuuu/edgeling/internal/config"
 )
 
 // ReloadFunc relê a configuração sem aplicá-la. Run só chama apply depois de validar TLS e certificados,

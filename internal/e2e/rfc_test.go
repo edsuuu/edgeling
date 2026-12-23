@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/edsuuu/borda/internal/config"
+	"github.com/edsuuu/edgeling/internal/config"
 )
 
 func TestCachedNon200KeepsStatus(t *testing.T) {
@@ -28,7 +28,7 @@ func TestCachedNon200KeepsStatus(t *testing.T) {
 			for _, method := range []string{http.MethodGet, http.MethodHead} {
 				resp, body := e.send(t, method, "/")
 
-				if resp.StatusCode != status || resp.Header.Get("Location") != "/novo" || !strings.HasPrefix(resp.Header.Get("Cache-Status"), "borda; hit") {
+				if resp.StatusCode != status || resp.Header.Get("Location") != "/novo" || !strings.HasPrefix(resp.Header.Get("Cache-Status"), "edgeling; hit") {
 					t.Errorf("%s: status = %d, headers = %v", method, resp.StatusCode, resp.Header)
 				}
 
@@ -52,7 +52,7 @@ func TestCachedNon200KeepsStatus(t *testing.T) {
 
 // Em HTTP/2 até uma escrita vazia depois do 204 é erro, e o cliente veria a conexão cair.
 func TestNoContentOverHTTP2(t *testing.T) {
-	const fromOrigin, fromCache = "borda; fwd=miss", "borda; hit"
+	const fromOrigin, fromCache = "edgeling; fwd=miss", "edgeling; hit"
 
 	tests := []struct {
 		name     string
@@ -153,7 +153,7 @@ func TestLastModifiedOnlyNotCached(t *testing.T) {
 	}, nil)
 
 	for range 2 {
-		if resp, _ := e.get(t, "/"); resp.Header.Get("Cache-Status") != "borda; fwd=miss" {
+		if resp, _ := e.get(t, "/"); resp.Header.Get("Cache-Status") != "edgeling; fwd=miss" {
 			t.Errorf("Cache-Status = %q", resp.Header.Get("Cache-Status"))
 		}
 	}

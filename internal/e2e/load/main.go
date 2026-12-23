@@ -1,4 +1,4 @@
-// Comando load mede o critério 15: é a origem de um objeto de 10 KB e o gerador de carga que o pede pela borda.
+// Comando load mede o critério 15: é a origem de um objeto de 10 KB e o gerador de carga que o pede pelo edgeling.
 // Sai com erro abaixo de -rps ou acima de -p99, ou se alguma resposta não for um acerto inteiro.
 package main
 
@@ -29,7 +29,7 @@ func main() {
 
 func run() error {
 	origin := flag.String("origin", "127.0.0.1:4150", "onde esta origem escuta")
-	target := flag.String("target", "http://127.0.0.1:4151/objeto", "URL pedida à borda")
+	target := flag.String("target", "http://127.0.0.1:4151/objeto", "URL pedida ao edgeling")
 	host := flag.String("host", "bench.test", "Host da requisição")
 	clients := flag.Int("clients", 50, "conexões simultâneas")
 	duration := flag.Duration("duration", 10*time.Second, "tempo de carga")
@@ -97,7 +97,7 @@ func run() error {
 				sent := time.Now()
 				cacheStatus, err := ask()
 
-				if err != nil || !strings.HasPrefix(cacheStatus, "borda; hit") {
+				if err != nil || !strings.HasPrefix(cacheStatus, "edgeling; hit") {
 					failures.Add(1)
 
 					continue

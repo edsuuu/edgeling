@@ -1,4 +1,4 @@
-# borda: objetivo
+# edgeling: objetivo
 
 CDN própria que se instala em servidores comuns. Nome provisório.
 
@@ -8,19 +8,19 @@ Quem administra os próprios servidores (VPS ou máquina física, Linux) e hospe
 
 ## O que a pessoa consegue no final
 
-1. Baixa um binário, escreve um `borda.toml` com o domínio e a origem, sobe o serviço e aponta o DNS.
-2. O site passa a responder por HTTPS com cache correto: o que a origem marcou com prazo de cache (`s-maxage`, `max-age` ou `Expires`) é servido do disco; o resto passa direto para a origem. Requisição com cabeçalho que a borda não conhece (uma chave de API, `X-Requested-With`) chega à origem com ele e nunca é respondida com o cache de outra pessoa.
+1. Baixa um binário, escreve um `edgeling.toml` com o domínio e a origem, sobe o serviço e aponta o DNS.
+2. O site passa a responder por HTTPS com cache correto: o que a origem marcou com prazo de cache (`s-maxage`, `max-age` ou `Expires`) é servido do disco; o resto passa direto para a origem. Requisição com cabeçalho que o edgeling não conhece (uma chave de API, `X-Requested-With`) chega à origem com ele e nunca é respondida com o cache de outra pessoa.
 3. Publicou conteúdo novo? Invalida por URL, por tag, por prefixo ou tudo, com um comando, e o conteúdo antigo para de sair na hora.
 4. Vê em métricas Prometheus quanto é acerto de cache, quanto vai para a origem e quanto disco usa.
 5. Precisa de mais capacidade? Instala o mesmo binário em outro servidor, lista os nós e eles passam a dividir o cache e a propagar invalidação.
-6. Dorme tranquila: um cliente malicioso não consegue envenenar o cache nem usar a borda para alcançar a rede interna.
+6. Dorme tranquila: um cliente malicioso não consegue envenenar o cache nem usar o edgeling para alcançar a rede interna.
 
 ## Critérios de aceite
 
 Cada um é conferido com sim ou não. O comando e a saída ficam em `docs/validacao.md`.
 
-1. **Primeiro uso.** Seguindo só o README, `borda run -c borda.toml` com um site entrega o conteúdo da origem; a segunda requisição ao mesmo recurso cacheável volta com `Cache-Status: borda; hit` e `Age`, e a origem registra uma única requisição. Prova: `scripts/demo.sh`.
-2. **RFC 9111 por suíte externa.** `http-tests/cache-tests` (commit `9cb2113`, v0.4.6, com o patch fixo `qa/cache-tests.patch`) contra a borda, classificada por `determineTestResult` da própria suíte: zero `fail`, e zero `dependency_fail`, `setup_fail`, `harness_fail` e `retry` fora da lista `qa/cache-tests-esperado.json`, em que cada exceção tem motivo. Além disso, `freshness-max-age` e `vary-match` passam e pelo menos 80% dos testes obrigatórios e ótimos passam em cada grupo: frescor, `Vary`, validação e invalidação. Controle negativo: o mesmo script contra um proxy sem cache tem de reprovar. Prova: `scripts/cache-tests.sh` e `scripts/cache-tests.sh --controle`.
+1. **Primeiro uso.** Seguindo só o README, `edgeling run -c edgeling.toml` com um site entrega o conteúdo da origem; a segunda requisição ao mesmo recurso cacheável volta com `Cache-Status: edgeling; hit` e `Age`, e a origem registra uma única requisição. Prova: `scripts/demo.sh`.
+2. **RFC 9111 por suíte externa.** `http-tests/cache-tests` (commit `9cb2113`, v0.4.6, com o patch fixo `qa/cache-tests.patch`) contra o edgeling, classificada por `determineTestResult` da própria suíte: zero `fail`, e zero `dependency_fail`, `setup_fail`, `harness_fail` e `retry` fora da lista `qa/cache-tests-esperado.json`, em que cada exceção tem motivo. Além disso, `freshness-max-age` e `vary-match` passam e pelo menos 80% dos testes obrigatórios e ótimos passam em cada grupo: frescor, `Vary`, validação e invalidação. Controle negativo: o mesmo script contra um proxy sem cache tem de reprovar. Prova: `scripts/cache-tests.sh` e `scripts/cache-tests.sh --controle`.
 3. **RFC 9111 por tabela.** Testes de tabela do núcleo cobrem armazenamento (§3), frescor e idade (§4.2), validação (§4.3), invalidação (§4.4) e diretivas (§5.2), com cobertura de linhas ≥ 90% no pacote. Prova: `go test -cover ./internal/rfc9111/`.
 4. **Coalescência.** 1000 requisições simultâneas a um recurso cacheável frio geram exatamente 1 requisição à origem; os seguidores recebem o primeiro byte antes de o líder terminar; resposta não cacheável nunca é entregue a mais de um cliente. Prova: `go test -race -run Coalesce ./internal/engine/`.
 5. **Revalidação e stale.** Objeto expirado com `ETag` gera 1 requisição condicional e o `304` renova o objeto; `stale-while-revalidate` serve o antigo e revalida 1 vez em segundo plano; `stale-if-error` serve o antigo com a origem fora; `must-revalidate` com a origem fora responde `504`, nunca o antigo.
@@ -35,12 +35,12 @@ Cada um é conferido com sim ou não. O comando e a saída ficam em `docs/valida
 14. **Quedas.** `kill -9` no meio de uma escrita: o reinício é limpo e nenhum objeto truncado é servido. Origem fora sem stale: `502` ou `504` com `Cache-Status`. Configuração inválida no `SIGHUP`: a anterior continua valendo.
 15. **Desempenho mínimo nesta máquina.** Hit de objeto de 10 KB, `GOMAXPROCS=2`, loopback: ≥ 5.000 req/s com p99 < 50 ms. Prova: `scripts/bench.sh`.
 16. **Repositório.** Apache-2.0, `README.md` em português e `README.en.md` curto, guia de contribuição, código de conduta, política de segurança, modelos de issue e PR, CI (vet, testes com `-race`, build para linux/amd64, linux/arm64 e darwin/arm64), lista de primeiras tarefas e página em `site/` com prints e vídeo do produto rodando, gerados da sessão real do terminal sem gravar a tela do computador.
-17. **O resto passa direto.** (a) `GET /api/pedidos` com `X-Api-Key` e resposta `private`: a origem recebe o cabeçalho, o cliente recebe o mesmo status que receberia sem a borda e nada é armazenado; (b) origem que só comprime com gzip: cliente com `Accept-Encoding: gzip, br` recebe `Content-Encoding: gzip`, e cliente sem `Accept-Encoding` recebe o corpo sem compressão; (c) resposta só com `Last-Modified`, sem `Cache-Control` nem `Expires`, nunca é servida do cache.
+17. **O resto passa direto.** (a) `GET /api/pedidos` com `X-Api-Key` e resposta `private`: a origem recebe o cabeçalho, o cliente recebe o mesmo status que receberia sem o edgeling e nada é armazenado; (b) origem que só comprime com gzip: cliente com `Accept-Encoding: gzip, br` recebe `Content-Encoding: gzip`, e cliente sem `Accept-Encoding` recebe o corpo sem compressão; (c) resposta só com `Last-Modified`, sem `Cache-Control` nem `Expires`, nunca é servida do cache.
 
 ## Fora da v1
 
 - HTTP/3 (a biblioteca padrão do Go 1.27 não traz servidor HTTP/3).
-- Compressão ou transformação de conteúdo na borda (gzip, brotli, imagens).
+- Compressão ou transformação de conteúdo no nó (gzip, brotli, imagens).
 - WAF, limite de taxa e proteção contra bots.
 - DNS, roteamento geográfico e anycast: quem distribui clientes entre nós é o DNS ou o balanceador da pessoa.
 - ACME em cluster (exige DNS-01 ou armazenamento compartilhado). Cluster usa certificado de arquivo.
@@ -58,4 +58,4 @@ Cada um é conferido com sim ou não. O comando e a saída ficam em `docs/valida
 - Certificado real do Let's Encrypt exige domínio e IP público. Na v1 o ACME é provado com Pebble.
 - Teste do serviço systemd só roda em Linux. O Docker desta máquina está desligado; a prova fica no job de CI.
 - Cluster é provado com 3 processos na mesma máquina, não com servidores em redes diferentes.
-- A suíte `cache-tests` roda com um patch de poucas linhas (`qa/cache-tests.patch`): ela identifica cada requisição por cabeçalhos próprios (`Req-Num`, `Test-ID`, `Test-Name`), que para a borda são desconhecidos e levariam tudo para a passagem direta. O patch leva esses dados em `User-Agent`, prende o servidor da suíte em `127.0.0.1` e corrige o cliente dela nos testes de `1xx`, que não rodam no Node 24.
+- A suíte `cache-tests` roda com um patch de poucas linhas (`qa/cache-tests.patch`): ela identifica cada requisição por cabeçalhos próprios (`Req-Num`, `Test-ID`, `Test-Name`), que para o edgeling são desconhecidos e levariam tudo para a passagem direta. O patch leva esses dados em `User-Agent`, prende o servidor da suíte em `127.0.0.1` e corrige o cliente dela nos testes de `1xx`, que não rodam no Node 24.

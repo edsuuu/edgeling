@@ -29,12 +29,12 @@ head_commands=$(grep -rnE 'curl (-[A-Za-z]*I[A-Za-z]*|.*--head) ' README.md READ
 [[ -z $head_commands ]] || fail "conferência com HEAD (use GET): $head_commands"
 
 # A instalação à mão precisa criar o usuário que a unidade exige.
-unit_user=$(sed -n 's/^User=//p' deploy/borda.service)
+unit_user=$(sed -n 's/^User=//p' deploy/edgeling.service)
 grep -qE "useradd .* $unit_user\$" README.md || fail "README não cria o usuário $unit_user da unidade"
 
 # Só pode apontar para fora o que leva ao próprio repositório.
 external=$(grep -rhoE "(src|href|srcset|poster)=[\"'](https?:)?//[^\"']*|url\([\"']?(https?:)?//[^)]*|@import[^;]*//[^;]*" \
-    --include='*.html' --include='*.css' site | grep -vE '(href)=.https://github\.com/edsuuu/borda([/#]|$)' || true)
+    --include='*.html' --include='*.css' site | grep -vE '(href)=.https://github\.com/edsuuu/edgeling([/#]|$)' || true)
 [[ -z $external ]] || fail "site/ usa recurso externo: $external"
 
 while IFS= read -r page; do
@@ -58,7 +58,7 @@ go test -race -count=1 -tags acme ./...
 
 for target in linux/amd64 linux/arm64 darwin/arm64; do
     echo "build $target"
-    CGO_ENABLED=0 GOOS=${target%/*} GOARCH=${target#*/} go build -trimpath -o /dev/null ./cmd/borda
+    CGO_ENABLED=0 GOOS=${target%/*} GOARCH=${target#*/} go build -trimpath -o /dev/null ./cmd/edgeling
 done
 
 echo "repo OK"

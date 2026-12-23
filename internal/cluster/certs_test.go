@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/edsuuu/borda/internal/config"
+	"github.com/edsuuu/edgeling/internal/config"
 )
 
 func TestCertificates(t *testing.T) {

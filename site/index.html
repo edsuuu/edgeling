@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>borda: cache HTTP no seu servidor</title>
+    <title>edgeling: cache HTTP no seu servidor</title>
     <meta name="description" content="Um binário Go que fica na frente do seu site: cache HTTP, purge, TLS, métricas e vários nós.">
     <meta name="color-scheme" content="dark light">
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230a0a0a'/%3E%3Cpath d='M9 1v14' stroke='%23c6f432' stroke-width='3'/%3E%3Cpath d='M1 4l7 4-7 4' stroke='%23f2f2ef' stroke-width='1.5' fill='none'/%3E%3C/svg%3E">
@@ -14,11 +14,11 @@
     <a class="pular" href="#conteudo">Pular para o conteúdo</a>
     <header class="largura">
         <nav class="topo" aria-label="Principal">
-            <a class="marca" href="./">borda</a>
+            <a class="marca" href="./">edgeling</a>
             <ul>
                 <li><a href="#instalar">Instalar</a></li>
                 <li><a href="#limites">Limites</a></li>
-                <li><a href="https://github.com/edsuuu/borda">Código</a></li>
+                <li><a href="https://github.com/edsuuu/edgeling">Código</a></li>
             </ul>
         </nav>
     </header>
@@ -27,7 +27,7 @@
         <div class="largura abertura">
             <div>
                 <h1>Sua CDN, no seu servidor</h1>
-                <p>A borda é um binário Go que fica na frente do seu site. Ela guarda o que a origem manda guardar, invalida na hora e divide o cache entre servidores.</p>
+                <p>O edgeling é um binário Go que fica na frente do seu site. Ela guarda o que a origem manda guardar, invalida na hora e divide o cache entre servidores.</p>
                 <div class="acoes">
                     <a class="botao botao-cheio" href="#instalar">Instalar</a>
                     <a class="botao" href="#nao-entrou">Minha página não entra no cache</a>
@@ -36,7 +36,7 @@
 
             <figure class="percurso" id="percurso">
                 <div class="trilhos" aria-hidden="true">
-                    <div><span>cliente</span><span>borda</span><span>origem</span></div>
+                    <div><span>cliente</span><span>edgeling</span><span>origem</span></div>
                 </div>
                 <ol>
                     <li class="pedido">
@@ -44,23 +44,23 @@
                         <div class="medida">
                             <h3>Primeiro pedido: vai à origem e é guardado</h3>
                             <strong>128,7 ms</strong>
-                            <code>Cache-Status: borda; fwd=miss; stored</code>
+                            <code>Cache-Status: edgeling; fwd=miss; stored</code>
                         </div>
                     </li>
                     <li class="pedido pedido-acerto">
                         <div class="desenho acerto" style="--ms:1;--depois:129" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M0 12 L42 50 L0 88"/></svg></div>
                         <div class="medida">
-                            <h3>O segundo pedido para na borda</h3>
+                            <h3>O segundo pedido para no edgeling</h3>
                             <strong>0,9 ms</strong>
-                            <code>Cache-Status: borda; hit; ttl=599</code>
+                            <code>Cache-Status: edgeling; hit; ttl=599</code>
                         </div>
                     </li>
                     <li class="pedido">
                         <div class="desenho" style="--ms:127;--depois:150" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M0 4 L42 10 L100 16 L100 84 L42 90 L0 96"/></svg></div>
                         <div class="medida">
-                            <h3>Depois do <code>borda purge</code>: busca de novo</h3>
+                            <h3>Depois do <code>edgeling purge</code>: busca de novo</h3>
                             <strong>126,8 ms</strong>
-                            <code>Cache-Status: borda; fwd=miss; stored</code>
+                            <code>Cache-Status: edgeling; fwd=miss; stored</code>
                         </div>
                     </li>
                     <li class="pedido">
@@ -68,7 +68,7 @@
                         <div class="medida">
                             <h3>Com <code>X-Api-Key</code>: passa direto, sem guardar</h3>
                             <strong>129,1 ms</strong>
-                            <code>Cache-Status: borda; fwd=bypass; detail="header:x-api-key"</code>
+                            <code>Cache-Status: edgeling; fwd=bypass; detail="header:x-api-key"</code>
                         </div>
                     </li>
                 </ol>
@@ -85,11 +85,11 @@
                 <ol class="passos">
                     <li><div>
                         <p>Compile com Go 1.27.</p>
-                        <pre>git clone https://github.com/edsuuu/borda && cd borda
-go build -trimpath -o borda ./cmd/borda</pre>
+                        <pre>git clone https://github.com/edsuuu/edgeling && cd edgeling
+go build -trimpath -o edgeling ./cmd/edgeling</pre>
                     </div></li>
                     <li><div>
-                        <p>Escreva <code>borda.toml</code> com o domínio e o endereço do seu site. Este é para experimentar sem root.</p>
+                        <p>Escreva <code>edgeling.toml</code> com o domínio e o endereço do seu site. Este é para experimentar sem root.</p>
                         <pre>[server]
 http = "127.0.0.1:4151"
 
@@ -101,14 +101,14 @@ hosts = ["exemplo.com"]
 origin = "http://127.0.0.1:3000"</pre>
                     </div></li>
                     <li><div>
-                        <p>Confira o arquivo e suba a borda.</p>
-                        <pre>./borda check -c borda.toml
-./borda run -c borda.toml</pre>
+                        <p>Confira o arquivo e suba o edgeling.</p>
+                        <pre>./edgeling check -c edgeling.toml
+./edgeling run -c edgeling.toml</pre>
                         <p>Em outro terminal, rode duas vezes. Se o seu site manda <code>max-age</code>, a primeira resposta traz <code>fwd=miss; stored</code> e a segunda, <code>hit</code>.</p>
                         <pre>curl -s -D - -o /dev/null -H 'Host: exemplo.com' http://127.0.0.1:4151/ | grep -i cache-status</pre>
                     </div></li>
                 </ol>
-                <p>Para a porta 80, o serviço no Linux e o DNS, siga <a href="https://github.com/edsuuu/borda#em-produção">Em produção</a>. HTTPS por certificado em arquivo ou Let's Encrypt: veja <a href="https://github.com/edsuuu/borda/blob/main/docs/configuracao.md">todas as opções</a>.</p>
+                <p>Para a porta 80, o serviço no Linux e o DNS, siga <a href="https://github.com/edsuuu/edgeling#em-produção">Em produção</a>. HTTPS por certificado em arquivo ou Let's Encrypt: veja <a href="https://github.com/edsuuu/edgeling/blob/main/docs/configuracao.md">todas as opções</a>.</p>
             </div>
         </section>
 
@@ -120,9 +120,9 @@ origin = "http://127.0.0.1:3000"</pre>
                     <thead><tr><th scope="col">O que você lê</th><th scope="col">O que fazer</th></tr></thead>
                     <tbody>
                         <tr><td><code>fwd=miss</code> sem <code>stored</code></td><td>A origem precisa mandar <code>max-age</code>, <code>s-maxage</code> ou <code>Expires</code>. Resposta com <code>Set-Cookie</code>, <code>private</code> ou <code>no-store</code> nunca é guardada. <code>HEAD</code> (<code>curl -I</code>) e <code>Range</code> sem o objeto em cache também aparecem assim: confira com <code>GET</code>.</td></tr>
-                        <tr><td><code>fwd=bypass; detail="header:..."</code></td><td>Chegou um cabeçalho que a borda não conhece. Se a resposta muda por ele, ponha em <code>forward_headers</code>; se é só rastreio de um balanceador, em <code>drop_headers</code>. A origem também pode citá-lo em <code>Vary</code>.</td></tr>
+                        <tr><td><code>fwd=bypass; detail="header:..."</code></td><td>Chegou um cabeçalho que o edgeling não conhece. Se a resposta muda por ele, ponha em <code>forward_headers</code>; se é só rastreio de um balanceador, em <code>drop_headers</code>. A origem também pode citá-lo em <code>Vary</code>.</td></tr>
                         <tr><td><code>fwd=bypass</code> sozinho</td><td>Método diferente de <code>GET</code> e <code>HEAD</code>, <code>GET</code> com corpo, WebSocket ou <code>Cache-Control: no-store</code> no pedido.</td></tr>
-                        <tr><td><code>hit</code> com conteúdo velho</td><td>Rode <code>borda purge --url</code>, <code>--tag</code>, <code>--prefix</code> ou <code>--all</code>.</td></tr>
+                        <tr><td><code>hit</code> com conteúdo velho</td><td>Rode <code>edgeling purge --url</code>, <code>--tag</code>, <code>--prefix</code> ou <code>--all</code>.</td></tr>
                         <tr><td>Erro 502 com origem em <code>localhost</code></td><td>Nome que resolve para rede interna é recusado. Escreva o IP (<code>127.0.0.1</code>) ou ligue <code>allow_private_origin</code>.</td></tr>
                     </tbody>
                 </table>
@@ -136,7 +136,7 @@ origin = "http://127.0.0.1:3000"</pre>
                     <p>Os nós dividem o cache por hash e conversam por TLS mútuo. Um purge ou um <code>POST</code> em qualquer um vale em todos, e quem estava fora se atualiza ao voltar a falar com os outros.</p>
                     <p>A saída inteira de <code>scripts/cluster-demo.sh</code>: três processos na mesma máquina, o dono do objeto morto com <code>kill -9</code> no meio de 200 pedidos.</p>
                 </div>
-                <pre aria-label="Saída do script de demonstração do cluster">compilando a borda...
+                <pre aria-label="Saída do script de demonstração do cluster">compilando o edgeling...
 30 requisições, alternando os 3 nós
 <b>origem=1</b>
 kill -9 no nó 2, dono do objeto, no meio de 200 requisições, e mais 30 aos outros dois
@@ -167,14 +167,14 @@ OK</pre>
                     <li>
                         <div>
                             <h3>Falta e acerto</h3>
-                            <p>O mesmo produto, duas vezes. A segunda resposta sai da borda, com <code>Age</code>, e a origem registra uma busca.</p>
+                            <p>O mesmo produto, duas vezes. A segunda resposta sai do edgeling, com <code>Age</code>, e a origem registra uma busca.</p>
                         </div>
                         <a href="assets/falta-acerto.png"><img src="assets/falta-acerto.png" width="1040" height="564" loading="lazy" alt="Terminal com dois curl do mesmo produto: o primeiro traz fwd=miss; stored, o segundo traz hit, e a origem registra uma única busca"></a>
                     </li>
                     <li>
                         <div>
                             <h3>Purge por tag</h3>
-                            <p>O preço muda na origem. A cópia antiga segue valendo até o <code>borda purge --tag</code>.</p>
+                            <p>O preço muda na origem. A cópia antiga segue valendo até o <code>edgeling purge --tag</code>.</p>
                         </div>
                         <a href="assets/purge.png"><img src="assets/purge.png" width="1040" height="336" loading="lazy" alt="Terminal mostrando o preço antigo em cache, o purge pela tag produto-42 e o preço novo em seguida"></a>
                     </li>
@@ -200,20 +200,20 @@ OK</pre>
             <div class="largura">
                 <h2 id="t-limites">O que ela não faz</h2>
                 <ul class="limites">
-                    <li>Sem HTTP/3, compressão na borda, WAF nem limite de taxa.</li>
+                    <li>Sem HTTP/3, compressão no nó, WAF nem limite de taxa.</li>
                     <li>Não escolhe o servidor do visitante: isso é do seu DNS ou balanceador.</li>
                     <li>Let's Encrypt só com um servidor. Em cluster, use certificado em arquivo.</li>
                     <li>Sem <code>max-age</code>, <code>s-maxage</code> ou <code>Expires</code>, nada é guardado.</li>
                     <li>Com <code>s-maxage</code>, o conteúdo vencido nunca é servido. Para <code>stale-while-revalidate</code>, use <code>max-age</code>.</li>
                     <li>Linux em produção. Windows não é suportado.</li>
                 </ul>
-                <p><a href="https://github.com/edsuuu/borda#limites-conhecidos">Lista completa de limites</a></p>
+                <p><a href="https://github.com/edsuuu/edgeling#limites-conhecidos">Lista completa de limites</a></p>
             </div>
         </section>
     </main>
 
     <footer>
-        <div class="largura">borda, licença Apache-2.0. Fonte dos títulos: Big Shoulders, <a href="assets/OFL-big-shoulders.txt">SIL OFL</a>.</div>
+        <div class="largura">edgeling, licença Apache-2.0. Fonte dos títulos: Big Shoulders, <a href="assets/OFL-big-shoulders.txt">SIL OFL</a>.</div>
     </footer>
 
     <script>

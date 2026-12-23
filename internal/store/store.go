@@ -41,7 +41,7 @@ var (
 )
 
 const (
-	temporaryPrefix = "borda-"
+	temporaryPrefix = "edgeling-"
 	maxVariants     = 64
 	maxUnused       = 10_000
 )

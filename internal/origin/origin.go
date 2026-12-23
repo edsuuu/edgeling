@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/edsuuu/borda/internal/config"
+	"github.com/edsuuu/edgeling/internal/config"
 )
 
 // ErrBlockedAddress é o erro de uma conexão recusada por apontar para a rede interna.
@@ -129,7 +129,7 @@ func NewRequest(ctx context.Context, in *http.Request, site *config.Site, extra 
 
 	out.Header.Set("X-Forwarded-Proto", proto)
 	out.Header.Set("X-Forwarded-Host", host)
-	out.Header.Set("Via", "1.1 borda")
+	out.Header.Set("Via", "1.1 edgeling")
 
 	if in.ContentLength != 0 {
 		out.Body = in.Body

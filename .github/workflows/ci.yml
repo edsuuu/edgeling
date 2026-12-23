@@ -34,11 +34,11 @@ jobs:
       - name: Monta uma release local
         run: |
           mkdir dist
-          CGO_ENABLED=0 go build -trimpath -o dist/borda-linux-amd64 ./cmd/borda
-          cp deploy/borda.service dist/
-          (cd dist && sha256sum borda-linux-amd64 borda.service > SHA256SUMS)
+          CGO_ENABLED=0 go build -trimpath -o dist/edgeling-linux-amd64 ./cmd/edgeling
+          cp deploy/edgeling.service dist/
+          (cd dist && sha256sum edgeling-linux-amd64 edgeling.service > SHA256SUMS)
       - name: Instala com o install.sh
-        run: sudo env BORDA_BASE_URL="file://$PWD/dist" sh deploy/install.sh
+        run: sudo env EDGELING_BASE_URL="file://$PWD/dist" sh deploy/install.sh
       - name: Sobe o serviço e confere falta e acerto
         run: |
           mkdir origem && echo oi > origem/index.html
@@ -53,17 +53,17 @@ jobs:
           http.server.ThreadingHTTPServer(("127.0.0.1", 3000), functools.partial(Origem, directory="origem")).serve_forever()
           PY
           python3 origem.py &
-          sudo tee /etc/borda/borda.toml >/dev/null <<'TOML'
+          sudo tee /etc/edgeling/edgeling.toml >/dev/null <<'TOML'
           [cache]
-          dir = "/var/cache/borda"
+          dir = "/var/cache/edgeling"
 
           [[site]]
           hosts = ["exemplo.test"]
           origin = "http://127.0.0.1:3000"
           TOML
-          sudo systemctl start borda || { sudo journalctl -u borda --no-pager; exit 1; }
+          sudo systemctl start edgeling || { sudo journalctl -u edgeling --no-pager; exit 1; }
           sleep 2
           ask() { curl -sS -D - -o /dev/null -H 'Host: exemplo.test' http://127.0.0.1/; }
-          ask | grep -i 'cache-status: borda; fwd=miss; stored'
-          ask | grep -i 'cache-status: borda; hit'
-          sudo systemctl reload borda
+          ask | grep -i 'cache-status: edgeling; fwd=miss; stored'
+          ask | grep -i 'cache-status: edgeling; hit'
+          sudo systemctl reload edgeling

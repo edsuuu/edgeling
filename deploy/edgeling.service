@@ -1,16 +1,16 @@
 [Unit]
-Description=borda, cache HTTP na frente da origem
-Documentation=https://github.com/edsuuu/borda
+Description=edgeling, cache HTTP na frente da origem
+Documentation=https://github.com/edsuuu/edgeling
 After=network-online.target
 Wants=network-online.target
 
 [Service]
-User=borda
-Group=borda
-ExecStartPre=/usr/local/bin/borda check -c /etc/borda/borda.toml
-ExecStart=/usr/local/bin/borda run -c /etc/borda/borda.toml
+User=edgeling
+Group=edgeling
+ExecStartPre=/usr/local/bin/edgeling check -c /etc/edgeling/edgeling.toml
+ExecStart=/usr/local/bin/edgeling run -c /etc/edgeling/edgeling.toml
 # A validação antes do sinal faz o "systemctl reload" falhar à vista quando o arquivo está errado.
-ExecReload=/usr/local/bin/borda check -c /etc/borda/borda.toml
+ExecReload=/usr/local/bin/edgeling check -c /etc/edgeling/edgeling.toml
 ExecReload=/bin/kill -HUP $MAINPID
 Restart=on-failure
 RestartSec=2
@@ -20,7 +20,7 @@ LimitNOFILE=65536
 
 AmbientCapabilities=CAP_NET_BIND_SERVICE
 CapabilityBoundingSet=CAP_NET_BIND_SERVICE
-CacheDirectory=borda
+CacheDirectory=edgeling
 CacheDirectoryMode=0700
 NoNewPrivileges=yes
 ProtectSystem=strict

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/edsuuu/borda/internal/config"
+	"github.com/edsuuu/edgeling/internal/config"
 )
 
 // output devolve o que f escreveu na saída padrão.
@@ -38,7 +38,7 @@ func output(t *testing.T, f func() error) (string, error) {
 }
 
 func TestCheckWarnsLocalhostOrigin(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "borda.toml")
+	path := filepath.Join(t.TempDir(), "edgeling.toml")
 	write(t, path, "127.0.0.1:0", "a.test", "http://localhost:3000")
 
 	printed, err := output(t, func() error { return dispatch([]string{"check", "-c", path}) })
@@ -54,7 +54,7 @@ func TestCheckWarnsLocalhostOrigin(t *testing.T) {
 	}
 }
 
-// writeWithToken monta um borda.toml com purge ligado. admin é o endereço que o comando purge vai chamar.
+// writeWithToken monta um edgeling.toml com purge ligado. admin é o endereço que o comando purge vai chamar.
 func writeWithToken(t *testing.T, path, admin, token, origin string) {
 	t.Helper()
 
@@ -81,7 +81,7 @@ func TestPurgeCommand(t *testing.T) {
 	t.Cleanup(origin.Close)
 
 	administration := httptest.NewUnstartedServer(nil)
-	path := filepath.Join(t.TempDir(), "borda.toml")
+	path := filepath.Join(t.TempDir(), "edgeling.toml")
 	writeWithToken(t, path, administration.Listener.Addr().String(), "segredo-de-teste\n", origin.URL)
 
 	cfg, err := config.Load(path)
@@ -111,7 +111,7 @@ func TestPurgeCommand(t *testing.T) {
 
 	ask(live.public)
 
-	if got := ask(live.public); !strings.HasPrefix(got, "borda; hit") {
+	if got := ask(live.public); !strings.HasPrefix(got, "edgeling; hit") {
 		t.Fatalf("before: %q", got)
 	}
 
@@ -128,7 +128,7 @@ func TestPurgeCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got := ask(restarted.public); got != "borda; fwd=miss; stored" {
+	if got := ask(restarted.public); got != "edgeling; fwd=miss; stored" {
 		t.Errorf("after restart: %q", got)
 	}
 
@@ -150,7 +150,7 @@ func TestPurgeCommand(t *testing.T) {
 }
 
 func TestAdminTokenFile(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "borda.toml")
+	path := filepath.Join(t.TempDir(), "edgeling.toml")
 	writeWithToken(t, path, "127.0.0.1:0", " \n", "http://127.0.0.1:9")
 
 	if err := dispatch([]string{"check", "-c", path}); err == nil || !strings.Contains(err.Error(), "admin_token_file") {

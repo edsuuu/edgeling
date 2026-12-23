@@ -13,9 +13,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/edsuuu/borda/internal/config"
-	"github.com/edsuuu/borda/internal/guard"
-	"github.com/edsuuu/borda/internal/origin"
+	"github.com/edsuuu/edgeling/internal/config"
+	"github.com/edsuuu/edgeling/internal/guard"
+	"github.com/edsuuu/edgeling/internal/origin"
 )
 
 func TestRequestBuild(t *testing.T) {
@@ -33,7 +33,7 @@ func TestRequestBuild(t *testing.T) {
 		"X_Forwarded_Host":       "evil.test",
 		"Forwarded":              "host=evil.test",
 		"Via":                    "1.1 evil",
-		"Borda-Proto":            "https",
+		"Edgeling-Proto":         "https",
 		"If-None-Match":          `"x"`,
 		"Range":                  "bytes=0-1",
 		"Cache-Control":          "no-cache",
@@ -78,7 +78,7 @@ func TestRequestBuild(t *testing.T) {
 		"X-Forwarded-For":   "203.0.113.9",
 		"X-Forwarded-Proto": "http",
 		"X-Forwarded-Host":  "exemplo.com",
-		"Via":               "1.1 borda",
+		"Via":               "1.1 edgeling",
 	}
 
 	for name, value := range want {

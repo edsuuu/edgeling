@@ -17,7 +17,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/edsuuu/borda/internal/config"
+	"github.com/edsuuu/edgeling/internal/config"
 )
 
 const (
@@ -31,7 +31,7 @@ const (
 // InitCA cria em dir a autoridade que assina os certificados dos nós. Só quem tem um certificado dela fala com o
 // cluster, então a chave não vai para os servidores.
 func InitCA(dir string) (certFile, keyFile string, err error) {
-	template := certificate("borda cluster")
+	template := certificate("edgeling cluster")
 	template.IsCA = true
 	template.BasicConstraintsValid = true
 	template.MaxPathLenZero = true
@@ -63,7 +63,7 @@ func IssueCert(dir, host string) (certFile, keyFile string, err error) {
 	pair, err := tls.LoadX509KeyPair(filepath.Join(dir, caCertName), filepath.Join(dir, caKeyName))
 
 	if err != nil {
-		return "", "", fmt.Errorf(`ler a autoridade do cluster (crie com "borda cluster init"): %w`, err)
+		return "", "", fmt.Errorf(`ler a autoridade do cluster (crie com "edgeling cluster init"): %w`, err)
 	}
 
 	template.NotAfter = pair.Leaf.NotAfter

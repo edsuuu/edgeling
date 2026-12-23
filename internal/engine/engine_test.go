@@ -18,12 +18,12 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/edsuuu/borda/internal/config"
-	"github.com/edsuuu/borda/internal/engine"
-	"github.com/edsuuu/borda/internal/guard"
-	"github.com/edsuuu/borda/internal/metrics"
-	"github.com/edsuuu/borda/internal/purge"
-	"github.com/edsuuu/borda/internal/store"
+	"github.com/edsuuu/edgeling/internal/config"
+	"github.com/edsuuu/edgeling/internal/engine"
+	"github.com/edsuuu/edgeling/internal/guard"
+	"github.com/edsuuu/edgeling/internal/metrics"
+	"github.com/edsuuu/edgeling/internal/purge"
+	"github.com/edsuuu/edgeling/internal/store"
 )
 
 type edge struct {
@@ -296,7 +296,7 @@ func TestEngineAnnouncedOversizeNotStored(t *testing.T) {
 	e.MaxObjectSize = 5
 
 	for range 2 {
-		if got := e.get(); string(got.body) != "grande demais" || got.header.Get("Cache-Status") != "borda; fwd=miss" {
+		if got := e.get(); string(got.body) != "grande demais" || got.header.Get("Cache-Status") != "edgeling; fwd=miss" {
 			t.Errorf("body = %q, Cache-Status = %q", got.body, got.header.Get("Cache-Status"))
 		}
 	}
@@ -320,13 +320,13 @@ func TestRevalidate304Freshens(t *testing.T) {
 
 		if got := e.get(); got.status != http.StatusOK || string(got.body) != "corpo" ||
 			got.header.Get("Age") != "0" || got.header.Get("X-Versao") != "nova" ||
-			got.header.Get("Cache-Status") != "borda; fwd=stale; fwd-status=304" {
+			got.header.Get("Cache-Status") != "edgeling; fwd=stale; fwd-status=304" {
 			t.Errorf("status = %d, body = %q, headers = %v", got.status, got.body, got.header)
 		}
 
 		time.Sleep(30 * time.Second)
 
-		if got := e.get(); got.header.Get("Age") != "30" || got.header.Get("Cache-Status") != "borda; hit; ttl=30" {
+		if got := e.get(); got.header.Get("Age") != "30" || got.header.Get("Cache-Status") != "edgeling; hit; ttl=30" {
 			t.Errorf("headers = %v", got.header)
 		}
 
@@ -454,7 +454,7 @@ func TestPersonalResponseKeepsObject(t *testing.T) {
 				t.Errorf("status = %d, want %d", got.status, test.status)
 			}
 
-			if got := e.get(); string(got.body) != "corpo" || !strings.HasPrefix(got.header.Get("Cache-Status"), "borda; hit") {
+			if got := e.get(); string(got.body) != "corpo" || !strings.HasPrefix(got.header.Get("Cache-Status"), "edgeling; hit") {
 				t.Errorf("body = %q, Cache-Status = %q", got.body, got.header.Get("Cache-Status"))
 			}
 
@@ -542,7 +542,7 @@ func TestCredentialKeepsCoalescing(t *testing.T) {
 		time.Sleep(2 * time.Second)
 
 		// 2 s desde o início da busca em segundo plano, que a origem levou 1 s para responder.
-		if got := e.get(); got.header.Get("Cache-Status") != "borda; hit; ttl=58" {
+		if got := e.get(); got.header.Get("Cache-Status") != "edgeling; hit; ttl=58" {
 			t.Errorf("not refreshed: Cache-Status = %q", got.header.Get("Cache-Status"))
 		}
 	})
@@ -580,7 +580,7 @@ func TestStaleWhileRevalidate(t *testing.T) {
 		}
 
 		for range 50 {
-			if got := <-results; got.status != http.StatusPartialContent || got.header.Get("Cache-Status") != "borda; hit; ttl=-30" {
+			if got := <-results; got.status != http.StatusPartialContent || got.header.Get("Cache-Status") != "edgeling; hit; ttl=-30" {
 				t.Errorf("status = %d, Cache-Status = %q", got.status, got.header.Get("Cache-Status"))
 			}
 		}
@@ -592,7 +592,7 @@ func TestStaleWhileRevalidate(t *testing.T) {
 		time.Sleep(6 * time.Second)
 
 		// Os 5 s que a origem demorou contam como idade (§4.2.3).
-		if got := e.get(); string(got.body) != "novo" || got.header.Get("Cache-Status") != "borda; hit; ttl=54" {
+		if got := e.get(); string(got.body) != "novo" || got.header.Get("Cache-Status") != "edgeling; hit; ttl=54" {
 			t.Errorf("body = %q, Cache-Status = %q", got.body, got.header.Get("Cache-Status"))
 		}
 
@@ -668,7 +668,7 @@ func TestMustRevalidateNeverStale(t *testing.T) {
 				e.get()
 				time.Sleep(90 * time.Second)
 
-				if got := e.get(); got.status != http.StatusGatewayTimeout || got.header.Get("Cache-Status") != "borda; fwd=stale" {
+				if got := e.get(); got.status != http.StatusGatewayTimeout || got.header.Get("Cache-Status") != "edgeling; fwd=stale" {
 					t.Errorf("status = %d, Cache-Status = %q", got.status, got.header.Get("Cache-Status"))
 				}
 			})
@@ -712,7 +712,7 @@ func TestUnsafeMethodInvalidates(t *testing.T) {
 	for i, url := range urls {
 		got := e.do(request(http.MethodGet, url))
 
-		if hit := strings.HasPrefix(got.header.Get("Cache-Status"), "borda; hit"); hit != (i == 3) {
+		if hit := strings.HasPrefix(got.header.Get("Cache-Status"), "edgeling; hit"); hit != (i == 3) {
 			t.Errorf("%s: Cache-Status = %q", url, got.header.Get("Cache-Status"))
 		}
 	}

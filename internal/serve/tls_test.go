@@ -27,7 +27,7 @@ import (
 
 	"golang.org/x/crypto/acme"
 
-	"github.com/edsuuu/borda/internal/config"
+	"github.com/edsuuu/edgeling/internal/config"
 )
 
 var serial atomic.Int64
@@ -330,7 +330,7 @@ func (l logs) Write(line []byte) (int, error) {
 func TestReloadInvalidKeepsOld(t *testing.T) {
 	pool := x509.NewCertPool()
 	site := fileSite(t, pool, "a.test")
-	path := filepath.Join(t.TempDir(), "borda.toml")
+	path := filepath.Join(t.TempDir(), "edgeling.toml")
 
 	if err := os.WriteFile(path, []byte("[cache\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -503,7 +503,7 @@ func TestACMEHostPolicy(t *testing.T) {
 
 	useACME(t, &acme.Client{DirectoryURL: directory.URL})
 
-	cfg := tlsConfig("acme", config.Site{Hosts: []string{"borda.test"}, Origin: "http://127.0.0.1:9"})
+	cfg := tlsConfig("acme", config.Site{Hosts: []string{"edgeling.test"}, Origin: "http://127.0.0.1:9"})
 	cfg.Cache.Dir = t.TempDir()
 	server, _, _ := serveTest(t, cfg, hello, nil)
 
@@ -523,7 +523,7 @@ func TestACMEHostPolicy(t *testing.T) {
 	}
 
 	// Controle: o nome configurado chega ao diretório, então o zero acima vale.
-	handshake("borda.test")
+	handshake("edgeling.test")
 
 	if calls.Load() == 0 {
 		t.Error("configured name never reached the ACME directory")

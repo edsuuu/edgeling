@@ -7,8 +7,8 @@ cd "$(dirname "$0")/../../.."
 source scripts/lib.sh
 
 require_free_port 4150 4151 4152
-WORK=$(mktemp -d /tmp/borda-XXXXXX)
-go build -o "$WORK/borda" ./cmd/borda
+WORK=$(mktemp -d /tmp/edgeling-XXXXXX)
+go build -o "$WORK/edgeling" ./cmd/edgeling
 
 cat >"$WORK/origem.py" <<'PY'
 import http.server, time
@@ -32,7 +32,7 @@ http.server.ThreadingHTTPServer(("127.0.0.1", 4150), Origem).serve_forever()
 PY
 
 printf 'token-de-medicao' >"$WORK/admin.token"
-cat >"$WORK/borda.toml" <<TOML
+cat >"$WORK/edgeling.toml" <<TOML
 [server]
 http = "127.0.0.1:4151"
 admin = "127.0.0.1:4152"
@@ -47,7 +47,7 @@ origin = "http://127.0.0.1:4150"
 TOML
 
 start python3 "$WORK/origem.py"
-start "$WORK/borda" run -c "$WORK/borda.toml" >"$WORK/borda.log"
+start "$WORK/edgeling" run -c "$WORK/edgeling.toml" >"$WORK/edgeling.log"
 wait_port 4150
 wait_port 4151
 wait_port 4152
@@ -57,7 +57,7 @@ ask() {
         --resolve demo.test:4151:127.0.0.1 http://demo.test:4151/artigo
 }
 
-purge() { "$WORK/borda" purge -c "$WORK/borda.toml" --url http://demo.test/artigo >/dev/null; }
+purge() { "$WORK/edgeling" purge -c "$WORK/edgeling.toml" --url http://demo.test/artigo >/dev/null; }
 
 report() {
     sort -n "$WORK/tempos" | awk -v nome="$1" 'NR==11 {printf "%s: %.1f ms\n", nome, $1*1000}'

@@ -1,4 +1,4 @@
-# borda: decisões tomadas sem consulta
+# edgeling: decisões tomadas sem consulta
 
 Registro do planejamento de 22/12/2026. Motivos técnicos estão em `arquitetura.md`.
 
@@ -6,8 +6,8 @@ Registro do planejamento de 22/12/2026. Motivos técnicos estão em `arquitetura
 
 - "Vários nós com roteamento" foi lido como: nós com lista estática que dividem o cache por hash rendezvous e propagam purge. Roteamento geográfico e DNS ficam com quem opera.
 - Padrão é respeitar `Cache-Control` do cliente (RFC). Quem quiser o comportamento de CDN comercial liga `ignore_client_cache_control`.
-- A borda nunca força cache contra o que a origem declarou. Sem regra por extensão ou caminho e sem frescor heurístico na v1: só é armazenado o que tem `s-maxage`, `max-age` ou `Expires`.
-- Requisição com cabeçalho que a borda não conhece passa direto para a origem com ele. Não é respondida do cache e só vira objeto se a origem citar o cabeçalho no `Vary`.
+- O edgeling nunca força cache contra o que a origem declarou. Sem regra por extensão ou caminho e sem frescor heurístico na v1: só é armazenado o que tem `s-maxage`, `max-age` ou `Expires`.
+- Requisição com cabeçalho que o edgeling não conhece passa direto para a origem com ele. Não é respondida do cache e só vira objeto se a origem citar o cabeçalho no `Vary`.
 - Resposta com `Set-Cookie` nunca é armazenada, mesmo a RFC permitindo.
 - ACME só em nó único. Cluster usa certificado de arquivo.
 - Sem painel web. A única tela é a página em `site/`.
@@ -71,7 +71,7 @@ O primeiro plano foi reprovado com 16 pontos. Todos procedem no essencial e fora
 
 ### Adotado como veio
 
-`fsync` do `purge.log` e `500` na falha; purge por URL nos dois esquemas, `404` para host fora da configuração e `Borda-Proto` no salto; bytes em voo no limite de disco; `Origin` na chave e a frase corrigida sobre os cabeçalhos da classe base; `ServeContent` só para `200`; aviso de origem por nome em faixa bloqueada e a regra do `s-maxage` nos limites; T3 só depois de T2, T4 e T6, com o `engine` da T1 já somando recusas e convertendo `ErrBlockedAddress`; commits locais pequenos, `git init` e `.gitignore` na T1; sem heurística de frescor.
+`fsync` do `purge.log` e `500` na falha; purge por URL nos dois esquemas, `404` para host fora da configuração e `Edgeling-Proto` no salto; bytes em voo no limite de disco; `Origin` na chave e a frase corrigida sobre os cabeçalhos da classe base; `ServeContent` só para `200`; aviso de origem por nome em faixa bloqueada e a regra do `s-maxage` nos limites; T3 só depois de T2, T4 e T6, com o `engine` da T1 já somando recusas e convertendo `ErrBlockedAddress`; commits locais pequenos, `git init` e `.gitignore` na T1; sem heurística de frescor.
 
 ### Limite que a revisão não citou e fica registrado
 
@@ -84,9 +84,9 @@ O primeiro plano foi reprovado com 16 pontos. Todos procedem no essencial e fora
 - A tabela de classes de cabeçalho mora em `internal/config/headers.go`, e não em `guard` como diz a arquitetura: `config` valida `forward_headers` e `drop_headers`, e `guard` já importa `config`.
 - `tls.mode` tem padrão `off`. `files`, `acme` e a seção `[cluster]` com pares fazem o `run` recusar a subida, em vez de atender em HTTP sem avisar. A T6 e a T7 removem a recusa.
 - Tamanhos são decimais (`1MB` = 1.000.000 bytes), a leitura mais estrita do critério 13. Padrões: `max_size = 1GB`, `max_object_size = 100MB`.
-- Chave desconhecida no `borda.toml` é erro.
+- Chave desconhecida no `edgeling.toml` é erro.
 - Todo alvo em forma absoluta é recusado com `400` (critério 8), mesmo para host configurado.
-- A subida relê o índice do disco e apaga só os temporários com prefixo `borda-`: esvaziar `tmp/` inteiro apagaria arquivo alheio se `cache.dir` apontasse para o lugar errado.
+- A subida relê o índice do disco e apaga só os temporários com prefixo `edgeling-`: esvaziar `tmp/` inteiro apagaria arquivo alheio se `cache.dir` apontasse para o lugar errado.
 - Sem LRU até a T5: cheio, o cache para de gravar. O limite conta os corpos, não os `.meta`.
 - O log de acesso em JSON da arquitetura entrou já na T1.
 - `qa/capturar.mjs` aceita várias gravações, salva um png do último quadro de cada uma (a T9 precisa) e encurta esperas maiores que 2 s.
@@ -118,14 +118,14 @@ Provado nesta máquina: `gravar.py` (pty), xterm.js no Chrome headless por `play
 - CGI e WSGI leem `X_Forwarded_Host` como `X-Forwarded-Host`. Nome com `_` que, trocado por `-`, está na tabela nunca segue para a origem, nem em `POST`. Os outros com `_` (`X_Api_Key`) são desconhecidos comuns.
 - `\` no caminho é recusado com `400`; na query passa, porque navegador a envia crua. Espaço e byte de controle são recusados no alvo inteiro.
 - Defeito achado pelo teste: com um byte inválido no caminho (`/a%2fb|c`), o Go recodificava tudo e a origem recebia `/a/b%7Cc`, outro recurso. Agora só o byte inválido é codificado, em `guard`, antes de montar a chave.
-- `Admit` apaga os `Borda-*` da requisição. A T7 lê `Borda-Client-IP` e `Borda-Proto` antes de chamar `Admit` no listener do cluster.
+- `Admit` apaga os `Edgeling-*` da requisição. A T7 lê `Edgeling-Client-IP` e `Edgeling-Proto` antes de chamar `Admit` no listener do cluster.
 - `TestOriginRedirectNotFollowed` do plano ficou em `internal/e2e` com o nome `TestAdversarialOriginRedirectNotFollowed`, para entrar no filtro da prova.
 
 ### Limites
 
-- `X-Real-IP`, `True-Client-IP` e parecidos são desconhecidos: seguem para a origem com o valor do cliente, sem cache. Origem atrás da borda deve confiar só em `X-Forwarded-For`.
+- `X-Real-IP`, `True-Client-IP` e parecidos são desconhecidos: seguem para a origem com o valor do cliente, sem cache. Origem atrás do edgeling deve confiar só em `X-Forwarded-For`.
 - `X-HTTP-Method-Override` é retirado também em `POST`. A tabela da arquitetura fala só de `GET` e `HEAD`; a T3 decide ao trocar o bypass por `ReverseProxy`.
-- O aviso de origem por nome ainda não aparece na subida nem no `borda check`: a T5 liga.
+- O aviso de origem por nome ainda não aparece na subida nem no `edgeling check`: a T5 liga.
 
 ## T2: política RFC 9111 (22/12/2026)
 
@@ -166,7 +166,7 @@ Substitui as pendências da T1 sobre `tls.mode`, `SIGHUP` e `redirect_http`.
 
 - A recarga é `serve.ReloadFunc func() (cfg, apply func(), err error)`. `serve` lê os certificados da configuração nova e só então chama `apply`, que troca `guard` e transportes. Com a assinatura antiga, um certificado quebrado deixaria os sites novos valendo com os certificados velhos.
 - `serve.Run` recebe o canal do `SIGHUP`, registrado na primeira linha de `run()`. Registrado só ao abrir as portas, um `systemctl reload` durante a leitura de um cache grande matava o processo, e o systemd não religa quem sai por `SIGHUP`. O sinal que chega na subida vira uma recarga logo depois.
-- `serve.Check(cfg)` é a validação de TLS, usada pela subida, pela recarga e pelo `borda check`.
+- `serve.Check(cfg)` é a validação de TLS, usada pela subida, pela recarga e pelo `edgeling check`.
 
 ### Escolhas
 
@@ -175,14 +175,14 @@ Substitui as pendências da T1 sobre `tls.mode`, `SIGHUP` e `redirect_http`.
 - Nome fora da configuração, ou conexão sem SNI (acesso por IP), falha no handshake.
 - `tls.mode = "files"` recusa subir se o certificado não vale para todos os `hosts` do site. `acme` recusa `cert_file`, `key_file`, IP e nome sem ponto.
 - O ACME usa só TLS-ALPN-01: a porta 443 precisa estar aberta para a internet. Certificados e conta ficam em `<cache.dir>/acme` (modo 0700); apagar o cache os pede de novo, e o Let's Encrypt limita quantos emite por semana. Uma chave de configuração própria entra se isso incomodar.
-- O teste do ACME roda o Pebble dentro do próprio processo (dependência só de teste), com API em 4150, um DNS mínimo em 4151 e a borda em 4152. A interface de administração do Pebble não é usada: a raiz sai direto do objeto.
+- O teste do ACME roda o Pebble dentro do próprio processo (dependência só de teste), com API em 4150, um DNS mínimo em 4151 e o edgeling em 4152. A interface de administração do Pebble não é usada: a raiz sai direto do objeto.
 - `github.com/miekg/dns`, que já vinha com o Pebble, virou dependência direta de teste por causa desse DNS.
-- O serviço systemd roda como usuário fixo `borda`, criado pelo `install.sh`, e não `DynamicUser`: o operador precisa dar a esse usuário a leitura das chaves dos certificados.
-- `systemctl reload` roda `borda check` antes do `SIGHUP`, para arquivo errado falhar à vista.
+- O serviço systemd roda como usuário fixo `edgeling`, criado pelo `install.sh`, e não `DynamicUser`: o operador precisa dar a esse usuário a leitura das chaves dos certificados.
+- `systemctl reload` roda `edgeling check` antes do `SIGHUP`, para arquivo errado falhar à vista.
 
 ### O que a T8 precisa publicar
 
-A release tem de trazer `borda-linux-amd64`, `borda-linux-arm64`, `borda.service` e `SHA256SUMS` (saída de `sha256sum` sobre os três). O job `install-smoke` pode apontar `BORDA_BASE_URL=file://...` para uma pasta montada no CI e rodar `deploy/install.sh` como root.
+A release tem de trazer `edgeling-linux-amd64`, `edgeling-linux-arm64`, `edgeling.service` e `SHA256SUMS` (saída de `sha256sum` sobre os três). O job `install-smoke` pode apontar `EDGELING_BASE_URL=file://...` para uma pasta montada no CI e rodar `deploy/install.sh` como root.
 
 ### Não testado
 
@@ -202,7 +202,7 @@ Substitui as pendências da T1 sobre invalidação por método, `Cache-Control` 
 
 ### Escolhas
 
-- **`CDN-Cache-Control` entrou** (não estava no plano). Quatro testes obrigatórios da suíte o exigem e o critério é zero `fail`. A alternativa era pular os testes marcados como `cdn_only`, e a borda faz esse papel. São poucas linhas em `rfc9111.ParseResponse`.
+- **`CDN-Cache-Control` entrou** (não estava no plano). Quatro testes obrigatórios da suíte o exigem e o critério é zero `fail`. A alternativa era pular os testes marcados como `cdn_only`, e o edgeling faz esse papel. São poucas linhas em `rfc9111.ParseResponse`.
 - `VariantKey` ignora espaço em volta de vírgula e, em `Accept-Language`, maiúsculas. Sem isso o grupo `Vary` ficava em 77%, abaixo dos 80% exigidos; com isso, 88%, e navegadores com grafias diferentes dividem o objeto.
 - `Expires` e `Date` com hora de um dígito ou espaço repetido são inválidos. O Go os aceita, a RFC 9110 não, e a suíte reprovava.
 - Os nomes do `Vary` de uma URL só aumentam. Trocar a lista a cada resposta faria dois clientes alternarem a chave um do outro. São lembrados mesmo quando a resposta não é guardada, para não refazer a busca toda vez, até 10.000 URLs sem objeto.
@@ -225,7 +225,7 @@ Substitui as pendências da T1 sobre invalidação por método, `Cache-Control` 
 
 ### Limites
 
-- O que a borda deixa de aproveitar por escolha, e a suíte mostra como opcional: frescor por heurística, resposta só com `no-cache`, pedaços de `206`, ordem das línguas em `Accept-Language` e `POST` com frescor explícito.
+- O que o edgeling deixa de aproveitar por escolha, e a suíte mostra como opcional: frescor por heurística, resposta só com `no-cache`, pedaços de `206`, ordem das línguas em `Accept-Language` e `POST` com frescor explícito.
 - Uma resposta de erro sem prazo não é dividida: com a origem respondendo `503`, cada cliente que esperava faz a própria busca.
 - Origem que manda `Transfer-Encoding` desconhecido recebe `502`.
 - Data no formato antigo (RFC 850) com ano de dois dígitos segue a regra do Go: `70` é 1970.
@@ -234,10 +234,10 @@ Substitui as pendências da T1 sobre invalidação por método, `Cache-Control` 
 
 O revisor reprovou dois pontos. Os dois foram reproduzidos e procedem.
 
-- **`204` em HTTP/2.** O laço de entrega fazia uma escrita vazia, que o HTTP/2 do Go recusa em `204` e `304`, e a borda cortava a conexão. Só a primeira entrega falhava: o acerto guardado usa outro caminho e respondia `204`. `TestNoContentOverHTTP2` cobre `GET` e `HEAD`, com e sem prazo.
+- **`204` em HTTP/2.** O laço de entrega fazia uma escrita vazia, que o HTTP/2 do Go recusa em `204` e `304`, e o edgeling cortava a conexão. Só a primeira entrega falhava: o acerto guardado usa outro caminho e respondia `204`. `TestNoContentOverHTTP2` cobre `GET` e `HEAD`, com e sem prazo.
 - **Um pedido com credencial apagava o objeto de todos.** A regra nova está em `arquitetura.md`, "Quando o objeto sai". Ela vai além da correção sugerida, que ainda deixava três caminhos com o mesmo efeito, todos reproduzidos: `401` com `no-cache` sobre objeto `public`, `304` com `private` em resposta a uma credencial, e cookie com `no-cache` que recebe `Set-Cookie`.
 - **Achado a mais, com o mesmo gatilho:** a recusa a uma credencial marcava a URL como indivisível para todos por 10 s. A revalidação em segundo plano parava e a leva seguinte ia inteira à origem (10 clientes, 10 buscas). A marca de quem manda `Authorization` agora é separada.
-- **`502` ao acaso em escrita.** Apareceu ao refazer a prova: a suíte externa reprovou uma vez em cinco, com três `PUT` respondidos com `502`. A borda guardava a conexão parada com a origem por 90 s, e o Node a fecha aos 5 s (6 s, medidos no 24.15). A escrita que saía nesse instante se perdia. Contra um Node ocupado, 14 de 256 escritas falharam; com a borda fechando aos 4 s, nenhuma. O custo é reconectar mais em site de pouco tráfego.
+- **`502` ao acaso em escrita.** Apareceu ao refazer a prova: a suíte externa reprovou uma vez em cinco, com três `PUT` respondidos com `502`. O edgeling guardava a conexão parada com a origem por 90 s, e o Node a fecha aos 5 s (6 s, medidos no 24.15). A escrita que saía nesse instante se perdia. Contra um Node ocupado, 14 de 256 escritas falharam; com o edgeling fechando aos 4 s, nenhuma. O custo é reconectar mais em site de pouco tráfego.
 
 Limites que ficam:
 
@@ -252,7 +252,7 @@ Substitui as pendências da T1 sobre LRU e `admin_token_file`, a da T3 sobre pur
 ### O que mudou nas interfaces do plano
 
 - `admin.New(registry, guard, marks, token)`. O `guard` diz quais hosts existem e `guard.Target` monta o caminho do purge com o mesmo código da chave.
-- `engine.New` adianta o relógio de `marks` até o maior carimbo do `store` e liga a métrica `borda_store_evictions_total`.
+- `engine.New` adianta o relógio de `marks` até o maior carimbo do `store` e liga a métrica `edgeling_store_evictions_total`.
 - `store.MaxStamp` e `Store.OnEvict` são novos.
 - O registro de purge é identificado por `(Origin, Epoch, Seq)`. Quem o cria usa `Seq: marks.Stamp()`; a T7 preenche `Origin` com o nome do nó.
 
@@ -267,15 +267,15 @@ Substitui as pendências da T1 sobre LRU e `admin_token_file`, a da T3 sobre pur
 - Purge não apaga arquivo na hora: o objeto sai na primeira consulta ou pelo LRU. O conteúdo para de ser entregue já, mas continua no disco até lá.
 - `--url` e `--prefix` casam os bytes do caminho como o navegador os manda. `%c3%a9` minúsculo e `%C3%A9` são chaves diferentes, e o purge de um não alcança o outro.
 - `--tag` vale para todos os sites do arquivo.
-- Sem `admin_token_file` o purge responde `401` a todos. Arquivo configurado, mas ausente ou vazio, impede a subida e reprova o `borda check`. O token é lido na subida: trocar pede restart.
+- Sem `admin_token_file` o purge responde `401` a todos. Arquivo configurado, mas ausente ou vazio, impede a subida e reprova o `edgeling check`. O token é lido na subida: trocar pede restart.
 - A resposta de um nó só é `{"applied":["local"]}`; a T7 troca por nomes de nós.
-- A recuperação só apaga arquivo com nome que o `store` gera (64 hexadecimais), e em `tmp/` só o que tem o prefixo `borda-`.
+- A recuperação só apaga arquivo com nome que o `store` gera (64 hexadecimais), e em `tmp/` só o que tem o prefixo `edgeling-`.
 - Depois de reiniciar, a ordem do LRU é a da resposta da origem: o último uso não é gravado.
 - O corpo do acerto é aberto com `os.Open`, sem `os.Root`. O perfil mostrou metade do processador no `openat` nível por nível; a troca levou o bench de 6.253 para 9.932 req/s na mesma máquina carregada.
 
 ### Bench (critério 15)
 
-`scripts/bench.sh`, 10 KB, 50 conexões, 10 s, borda e gerador com `GOMAXPROCS=2` na mesma máquina, que estava dividida com outros times. Os números dependem da carga dela:
+`scripts/bench.sh`, 10 KB, 50 conexões, 10 s, edgeling e gerador com `GOMAXPROCS=2` na mesma máquina, que estava dividida com outros times. Os números dependem da carga dela:
 
 | Carga média (8 núcleos) | req/s | p99 | Resultado |
 |---|---|---|---|
@@ -295,7 +295,7 @@ Substitui a recusa de `[cluster]` da T1 e a resposta `{"applied":["local"]}` da 
 - **Uma consulta por segundo no lugar de duas** (sonda a `/healthz` a cada 1 s e purges a cada 5 s). `GET /cluster/purges` faz os dois papéis: menos código, e quem perdeu algo se corrige em 1 s, não em 5.
 - **Devedor gravado em disco, com confirmação.** O plano contava em memória as invalidações não entregues e tratava como incerto o par que estava fora na subida. Havia um furo: C fora, `POST` em A, A e C reiniciam juntos; A via C de pé, dizia "nada perdido" e C servia o antigo. E um reinício geral esvaziava caches sem motivo. `cluster.json` guarda, por nó, a posição lida do diário dele e se ele está em dia. `TestMissedInvalidationSurvivesRestart` cobre o furo.
 - `cluster.New` recebe o `engine` e o diretório do cache, e se liga ao `engine` sozinho. Uma interface com uma implementação só não ganharia nada.
-- `engine.SetRouter` recebe também `ready`. O esquema de `Borda-Proto` é aplicado no `cluster`, antes de `ServeLocal`; o `guard` e o `origin` não mudaram.
+- `engine.SetRouter` recebe também `ready`. O esquema de `Edgeling-Proto` é aplicado no `cluster`, antes de `ServeLocal`; o `guard` e o `origin` não mudaram.
 - `serve.Run` recebe o `*http.Server` do cluster já configurado. `admin.New` recebe o nome do nó e a função que propaga.
 
 ### Escolhas
@@ -303,7 +303,7 @@ Substitui a recusa de `[cluster]` da T1 e a resposta `{"applied":["local"]}` da 
 - Conexão recusada tira o nó da lista na hora. Resposta cortada não: pode ser a origem dele que caiu, e o cliente é atendido no nó de entrada.
 - Quando um nó é dado por fora, quem esperava os cabeçalhos dele é solto. Uma queda de energia não fecha a conexão TCP, e o cliente ficaria minutos parado.
 - Se o diário não gravar no nó que recebeu o purge, a resposta é `500`, mas o purge é propagado mesmo assim.
-- `borda_purges_total` conta os purges pedidos àquele nó, não os que chegaram por outro.
+- `edgeling_purges_total` conta os purges pedidos àquele nó, não os que chegaram por outro.
 - Certificados valem 10 anos e a troca pede restart. `init` e `cert` nunca sobrescrevem arquivo.
 - `[cluster]` não muda no `SIGHUP`.
 - Diário com registro ilegível ganha época nova. As posições mudavam de lugar, e um nó que lesse a partir da antiga pularia um purge.
@@ -323,7 +323,7 @@ Substitui a recusa de `[cluster]` da T1 e a resposta `{"applied":["local"]}` da 
 ### Limites
 
 - Nó isolado que continua recebendo clientes serve o que tem até a rede voltar. Um envio que falhou é corrigido na consulta seguinte, em até 1 s.
-- Se todos os que sabem de uma escrita estiverem fora quando o ausente voltar, ele serve o antigo até um deles voltar ou o prazo acabar. Com dois nós, basta quem atendeu a escrita cair. Rode `borda purge --all` no nó que voltou. A alternativa, esvaziar o cache de todo nó que sobe sem alcançar algum outro, esfriaria os caches em qualquer reinício geral.
+- Se todos os que sabem de uma escrita estiverem fora quando o ausente voltar, ele serve o antigo até um deles voltar ou o prazo acabar. Com dois nós, basta quem atendeu a escrita cair. Rode `edgeling purge --all` no nó que voltou. A alternativa, esvaziar o cache de todo nó que sobe sem alcançar algum outro, esfriaria os caches em qualquer reinício geral.
 - Dono de pé que não alcança a origem responde `502`; o nó de entrada não tenta por conta própria.
 - Tirar a seção `[cluster]` de um nó, atender escritas nele e depois colocá-la de volta não avisa os outros do que mudou no intervalo. Faça um `purge --all` ao religar.
 - Rede aberta num sentido só deixa o nó que ninguém alcança sem cache; os outros registram "nó não responde".
@@ -350,8 +350,8 @@ Substitui a recusa de `[cluster]` da T1 e a resposta `{"applied":["local"]}` da 
 Correções da revisão da T8:
 
 - A página conferia o acerto com `curl -sI`. `HEAD` com cache frio não é guardado, então agora o comando é um `GET`.
-- O exemplo da página passou a usar `127.0.0.1:4151` e `dir = "cache"`: com a porta 80 e `/var/cache/borda`, o `run` falhava sem root. A produção ficou no README, em "Em produção".
-- A instalação à mão no README cria o usuário `borda` e o arquivo em `/etc/borda`. O `check-repo.sh` trava as duas regressões.
+- O exemplo da página passou a usar `127.0.0.1:4151` e `dir = "cache"`: com a porta 80 e `/var/cache/edgeling`, o `run` falhava sem root. A produção ficou no README, em "Em produção".
+- A instalação à mão no README cria o usuário `edgeling` e o arquivo em `/etc/edgeling`. O `check-repo.sh` trava as duas regressões.
 - `TestEngineStalledOriginGivesUp` falhava ao acaso e derrubava o `check-repo.sh`. Eram duas corridas no teste, não no produto: o corpo falso podia sair sem fechar o pipe, e o teste olhava o disco antes de o temporário ser apagado. O corpo agora se fecha sozinho e os testes de corte esperam com `synctest.Wait()`.
 
 ## T9: QA (23/12/2026)
@@ -369,7 +369,7 @@ Correções da revisão da T8:
 - O prazo é retirado depois de cada pedaço, e não só no fim da resposta, como a validação sugeriu. Em HTTP/2, o Go derruba o stream quando o prazo vence, mesmo sem escrita pendente. Com a limpeza no fim, `TestOriginPauseKeepsClient` perdia a resposta de uma origem que pausa mais de 60 s, e a própria vítima caía enquanto esperava o cliente parado.
 - Sobra um limite, que foi para o README: quem lê devagar, sem parar, ainda dita o ritmo. Exigir uma velocidade mínima cortaria celular em rede ruim, e o número certo pede medida em uso real. Ficou em `docs/primeiras-tarefas.md`.
 - O prazo não vale no acerto nem no que o `bypass` atende (escrita, WebSocket, `no-store`): ali um cliente parado só prende a própria conexão.
-- **`Content-Length` junto de `chunked`.** O `net/http` apaga o `Content-Length` sem avisar, então a borda não sabe que os dois vieram. A saída foi fechar a conexão HTTP/1 depois de qualquer pedido `chunked`, em todos os listeners. O custo é uma conexão nova por envio desse tipo; navegadores mandam `Content-Length`, e HTTP/2 não usa `chunked`.
+- **`Content-Length` junto de `chunked`.** O `net/http` apaga o `Content-Length` sem avisar, então o edgeling não sabe que os dois vieram. A saída foi fechar a conexão HTTP/1 depois de qualquer pedido `chunked`, em todos os listeners. O custo é uma conexão nova por envio desse tipo; navegadores mandam `Content-Length`, e HTTP/2 não usa `chunked`.
 - **Prova do critério 13.** `qa/ataques.py disco` conferia os objetos de maior número, que não são os últimos a terminar. Agora confere os 10 últimos guardados, com o mesmo mínimo de 8.
 - `qa/ataques.py parado` repete de fora o caso do cliente parado e entrou nos ataques do `aceite.sh`.
 - `check-repo.sh` passou a rodar com `-tags acme`, então o CI emite um certificado contra o Pebble a cada mudança.

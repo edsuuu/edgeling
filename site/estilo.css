@@ -1,4 +1,4 @@
-/* borda: tokens, componentes e a página. A demo dos componentes fica em docs/design/design-system.html. */
+/* edgeling: tokens, componentes e a página. A demo dos componentes fica em docs/design/design-system.html. */
 
 @font-face {
     font-family: "Big Shoulders";
@@ -15,7 +15,7 @@
     --texto: #f2f2ef;
     --texto-fraco: #a6a6a1;
     --destaque: #c6f432;        /* texto e links */
-    --borda: #c6f432;           /* a linha da borda e o traço do acerto */
+    --edgeling: #c6f432;           /* a linha do edgeling e o traço do acerto */
     --longe: #8a8a85;           /* traço de quem foi à origem */
     --cheio: #c6f432;           /* fundo de botão */
     --no-cheio: #0a0a0a;
@@ -38,7 +38,7 @@
         --texto: #121212;
         --texto-fraco: #52524d;
         --destaque: #3d5c00;
-        --borda: #5c8a00;
+        --edgeling: #5c8a00;
         --longe: #6f6f69;
     }
 }
@@ -51,7 +51,7 @@
     --texto: #121212;
     --texto-fraco: #52524d;
     --destaque: #3d5c00;
-    --borda: #5c8a00;
+    --edgeling: #5c8a00;
     --longe: #6f6f69;
 }
 
@@ -82,7 +82,7 @@ code { overflow-wrap: anywhere; }
 .pular:focus { left: var(--s3); top: var(--s3); background: var(--fundo); padding: var(--s2); z-index: 1; }
 
 .topo { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); padding-block: var(--s3); }
-.marca { font: 800 32px/1 var(--titulo); color: var(--texto); text-decoration: none; border-left: 6px solid var(--borda); padding-left: var(--s2); }
+.marca { font: 800 32px/1 var(--titulo); color: var(--texto); text-decoration: none; border-left: 6px solid var(--edgeling); padding-left: var(--s2); }
 .topo ul { display: flex; gap: var(--s4); list-style: none; margin: 0; padding: 0; }
 .topo ul a { color: var(--texto); }
 
@@ -128,7 +128,7 @@ pre b { font-weight: 700; color: var(--destaque); }
     .abertura { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: start; }
 }
 
-/* O percurso: três trilhos (cliente, borda, origem) e o tempo correndo para baixo. */
+/* O percurso: três trilhos (cliente, nó, origem) e o tempo correndo para baixo. */
 
 .percurso { margin: 0; --trilhos: minmax(120px, 5fr) 6fr; }
 .percurso ol { list-style: none; margin: 0; padding: 0; }
@@ -143,13 +143,13 @@ pre b { font-weight: 700; color: var(--destaque); }
 .desenho {
     position: relative;
     background:
-        linear-gradient(var(--borda), var(--borda)) 42% 0 / 4px 100% no-repeat,
+        linear-gradient(var(--edgeling), var(--edgeling)) 42% 0 / 4px 100% no-repeat,
         linear-gradient(var(--linha), var(--linha)) 0 0 / 1px 100% no-repeat,
         linear-gradient(var(--linha), var(--linha)) 100% 0 / 1px 100% no-repeat;
 }
 .desenho svg { display: block; position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .desenho path { fill: none; stroke: var(--longe); stroke-width: 2.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
-.desenho.acerto path { stroke: var(--borda); stroke-width: 3.5; }
+.desenho.acerto path { stroke: var(--edgeling); stroke-width: 3.5; }
 .desenho.direto path { stroke-dasharray: 7 5; }
 
 .pedido { border-top: 1px solid var(--linha); }

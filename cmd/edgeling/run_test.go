@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/edsuuu/borda/internal/config"
+	"github.com/edsuuu/edgeling/internal/config"
 )
 
 func upstream(t *testing.T, body string) *httptest.Server {
@@ -36,7 +36,7 @@ func write(t *testing.T, path, admin, host, origin string) {
 
 func TestReloadSwapsSitesAndOrigins(t *testing.T) {
 	old, next := upstream(t, "antiga"), upstream(t, "nova")
-	path := filepath.Join(t.TempDir(), "borda.toml")
+	path := filepath.Join(t.TempDir(), "edgeling.toml")
 	write(t, path, "127.0.0.1:0", "a.test", old.URL)
 
 	cfg, err := config.Load(path)
@@ -89,7 +89,7 @@ func TestReloadSwapsSitesAndOrigins(t *testing.T) {
 }
 
 func TestCheckCommand(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "borda.toml")
+	path := filepath.Join(t.TempDir(), "edgeling.toml")
 	write(t, path, "127.0.0.1:0", "a.test", "http://127.0.0.1:9")
 
 	if err := dispatch([]string{"check", "-c", path}); err != nil {
@@ -112,7 +112,7 @@ func TestCheckCommand(t *testing.T) {
 // Os certificados que o próprio comando emite passam no check, e a recarga não troca o cluster.
 func TestClusterCommands(t *testing.T) {
 	dir := t.TempDir()
-	path := filepath.Join(dir, "borda.toml")
+	path := filepath.Join(dir, "edgeling.toml")
 	write(t, path, "127.0.0.1:0", "a.test", "http://127.0.0.1:9")
 	alone, err := os.ReadFile(path)
 

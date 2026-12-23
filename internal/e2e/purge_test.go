@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/edsuuu/borda/internal/admin"
+	"github.com/edsuuu/edgeling/internal/admin"
 )
 
 const purgeToken = "token-de-teste"
@@ -47,7 +47,7 @@ func (e edge) expectCache(t *testing.T, hit bool, paths ...string) {
 	for _, path := range paths {
 		resp, _ := e.get(t, path)
 
-		if got := resp.Header.Get("Cache-Status"); strings.HasPrefix(got, "borda; hit") != hit {
+		if got := resp.Header.Get("Cache-Status"); strings.HasPrefix(got, "edgeling; hit") != hit {
 			t.Errorf("%s: Cache-Status = %q, want hit = %v", path, got, hit)
 		}
 	}
@@ -74,7 +74,7 @@ func TestPurgeURLBothSchemes(t *testing.T) {
 		side.expectCache(t, true, "/a?v=2")
 	}
 
-	e.expectMetric(t, `borda_purges_total{kind="url"} 1`)
+	e.expectMetric(t, `edgeling_purges_total{kind="url"} 1`)
 }
 
 // A URL do purge é montada como a chave: quem escreve o acento cru alcança o que o navegador pediu codificado.

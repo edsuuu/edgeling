@@ -8,7 +8,7 @@ import (
 	"slices"
 	"syscall"
 
-	"github.com/edsuuu/borda/internal/config"
+	"github.com/edsuuu/edgeling/internal/config"
 )
 
 // Faixas que os métodos de netip.Addr não cobrem. As duas 64:ff9b são NAT64: levam um IPv4 dentro.
@@ -70,7 +70,7 @@ func ResolveWarning(ctx context.Context, site config.Site, lookup func(context.C
 	}
 
 	return fmt.Sprintf(
-		"site %s: a origem %s resolve para %s, endereço interno que a borda recusa com 502; use o IP em origin ou ligue allow_private_origin = true",
+		"site %s: a origem %s resolve para %s, endereço interno que o edgeling recusa com 502; use o IP em origin ou ligue allow_private_origin = true",
 		site.Hosts[0], host, addresses[index],
 	)
 }

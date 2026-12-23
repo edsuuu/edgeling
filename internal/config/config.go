@@ -195,7 +195,7 @@ func (c *Cluster) validate() error {
 	}
 
 	if c.CAFile == "" || c.CertFile == "" || c.KeyFile == "" {
-		return errors.New(`[cluster] exige ca_file, cert_file e key_file; crie-os com "borda cluster init" e "borda cluster cert"`)
+		return errors.New(`[cluster] exige ca_file, cert_file e key_file; crie-os com "edgeling cluster init" e "edgeling cluster cert"`)
 	}
 
 	seen := map[string]bool{}

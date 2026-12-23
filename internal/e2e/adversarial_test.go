@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/edsuuu/borda/internal/config"
-	"github.com/edsuuu/borda/internal/origin"
+	"github.com/edsuuu/edgeling/internal/config"
+	"github.com/edsuuu/edgeling/internal/origin"
 )
 
 const evil = "evil.test"
@@ -26,7 +26,7 @@ func TestAdversarialUnkeyedHeaderNotCached(t *testing.T) {
 	attacks := []string{
 		"X-Forwarded-Host", "X-Forwarded-Scheme", "X-Forwarded-Prefix", "Forwarded",
 		"X-Original-URL", "X-Rewrite-URL", "X-HTTP-Method-Override", "X-HTTP-Method", "X-Method-Override",
-		"X_Forwarded_Host", "Borda-Proto", "Borda-Client-IP", "Sec-CH-UA", "DNT",
+		"X_Forwarded_Host", "Edgeling-Proto", "Edgeling-Client-IP", "Sec-CH-UA", "DNT",
 	}
 
 	for _, name := range attacks {
@@ -35,13 +35,13 @@ func TestAdversarialUnkeyedHeaderNotCached(t *testing.T) {
 
 			attacker, body := e.get(t, "/", name, evil)
 
-			if strings.Contains(body, evil) || attacker.Header.Get("Cache-Status") != "borda; fwd=miss; stored" {
+			if strings.Contains(body, evil) || attacker.Header.Get("Cache-Status") != "edgeling; fwd=miss; stored" {
 				t.Errorf("attacker: %q got\n%s", attacker.Header.Get("Cache-Status"), body)
 			}
 
 			victim, body := e.get(t, "/")
 
-			if strings.Contains(body, evil) || !strings.HasPrefix(victim.Header.Get("Cache-Status"), "borda; hit") {
+			if strings.Contains(body, evil) || !strings.HasPrefix(victim.Header.Get("Cache-Status"), "edgeling; hit") {
 				t.Errorf("victim: %q got\n%s", victim.Header.Get("Cache-Status"), body)
 			}
 		})
@@ -98,7 +98,7 @@ func TestAdversarialFatGetNotShared(t *testing.T) {
 
 	resp.Body.Close()
 
-	if got := resp.Header.Get("Cache-Status"); got != "borda; fwd=bypass" {
+	if got := resp.Header.Get("Cache-Status"); got != "edgeling; fwd=bypass" {
 		t.Errorf("Cache-Status = %q", got)
 	}
 
@@ -114,7 +114,7 @@ func TestAdversarialUnknownHostNotStored(t *testing.T) {
 		t.Errorf("status = %d, fetches = %d", resp.StatusCode, e.fetches.Load())
 	}
 
-	e.expectMetric(t, "borda_store_objects 0")
+	e.expectMetric(t, "edgeling_store_objects 0")
 }
 
 // A porta do Host não entra na chave, então também não pode chegar à origem.
@@ -174,5 +174,5 @@ func TestAdversarialPrivateOrigin502(t *testing.T) {
 		t.Errorf("status = %d, fetches = %d", resp.StatusCode, e.fetches.Load())
 	}
 
-	e.expectMetric(t, `borda_origin_blocked_total{site="site.test"} 1`)
+	e.expectMetric(t, `edgeling_origin_blocked_total{site="site.test"} 1`)
 }

@@ -7,10 +7,10 @@ import (
 	"net/netip"
 	"time"
 
-	"github.com/edsuuu/borda/internal/cluster"
-	"github.com/edsuuu/borda/internal/config"
-	"github.com/edsuuu/borda/internal/origin"
-	"github.com/edsuuu/borda/internal/serve"
+	"github.com/edsuuu/edgeling/internal/cluster"
+	"github.com/edsuuu/edgeling/internal/config"
+	"github.com/edsuuu/edgeling/internal/origin"
+	"github.com/edsuuu/edgeling/internal/serve"
 )
 
 // check faz a mesma validação da subida, sem abrir porta nem criar o cache.

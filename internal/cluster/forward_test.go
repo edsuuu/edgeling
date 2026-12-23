@@ -22,8 +22,8 @@ func TestForwardOneFetch(t *testing.T) {
 		t.Error("the entry node kept a copy")
 	}
 
-	g.nodes[0].expectMetric(t, `borda_peer_up{peer="`+owner.name+`"} 1`)
-	g.nodes[0].expectMetric(t, `borda_peer_forward_total{peer="`+owner.name+`",result="ok"} 2`)
+	g.nodes[0].expectMetric(t, `edgeling_peer_up{peer="`+owner.name+`"} 1`)
+	g.nodes[0].expectMetric(t, `edgeling_peer_forward_total{peer="`+owner.name+`",result="ok"} 2`)
 }
 
 // O que entra pelo listener do cluster é atendido ali, mesmo que o dono seja outro.
@@ -72,8 +72,8 @@ func TestForwardFallback(t *testing.T) {
 	g.stop(owner)
 
 	g.expect(path, "v1", false, entry)
-	entry.expectMetric(t, `borda_peer_up{peer="`+owner.name+`"} 0`)
-	entry.expectMetric(t, `borda_peer_forward_total{peer="`+owner.name+`",result="error"} 1`)
+	entry.expectMetric(t, `edgeling_peer_up{peer="`+owner.name+`"} 0`)
+	entry.expectMetric(t, `edgeling_peer_forward_total{peer="`+owner.name+`",result="error"} 1`)
 
 	if peer, _ := entry.Route("http://site.test" + path); peer == owner.name {
 		t.Error("the dead node still owns the key")

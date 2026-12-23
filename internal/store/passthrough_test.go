@@ -9,12 +9,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/edsuuu/borda/internal/config"
-	"github.com/edsuuu/borda/internal/engine"
-	"github.com/edsuuu/borda/internal/guard"
-	"github.com/edsuuu/borda/internal/metrics"
-	"github.com/edsuuu/borda/internal/purge"
-	"github.com/edsuuu/borda/internal/store"
+	"github.com/edsuuu/edgeling/internal/config"
+	"github.com/edsuuu/edgeling/internal/engine"
+	"github.com/edsuuu/edgeling/internal/guard"
+	"github.com/edsuuu/edgeling/internal/metrics"
+	"github.com/edsuuu/edgeling/internal/purge"
+	"github.com/edsuuu/edgeling/internal/store"
 )
 
 // Sem permissão no diretório do cache, a resposta sai mesmo assim.
@@ -56,7 +56,7 @@ func TestStoreWriteErrorServesPassThrough(t *testing.T) {
 		recorder := httptest.NewRecorder()
 		front.ServeHTTP(recorder, request)
 
-		if recorder.Code != http.StatusOK || recorder.Body.String() != "conteudo" || recorder.Header().Get("Cache-Status") != "borda; fwd=miss" {
+		if recorder.Code != http.StatusOK || recorder.Body.String() != "conteudo" || recorder.Header().Get("Cache-Status") != "edgeling; fwd=miss" {
 			t.Errorf("status = %d, body = %q, Cache-Status = %q", recorder.Code, recorder.Body, recorder.Header().Get("Cache-Status"))
 		}
 	}
@@ -65,7 +65,7 @@ func TestStoreWriteErrorServesPassThrough(t *testing.T) {
 
 	registry.WriteTo(&output)
 
-	if !strings.Contains(output.String(), "borda_store_errors_total 2\n") {
+	if !strings.Contains(output.String(), "edgeling_store_errors_total 2\n") {
 		t.Errorf("metrics:\n%s", output.String())
 	}
 }

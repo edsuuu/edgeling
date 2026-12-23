@@ -16,14 +16,14 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/edsuuu/borda/internal/admin"
-	"github.com/edsuuu/borda/internal/config"
-	"github.com/edsuuu/borda/internal/engine"
-	"github.com/edsuuu/borda/internal/guard"
-	"github.com/edsuuu/borda/internal/metrics"
-	"github.com/edsuuu/borda/internal/origin"
-	"github.com/edsuuu/borda/internal/purge"
-	"github.com/edsuuu/borda/internal/store"
+	"github.com/edsuuu/edgeling/internal/admin"
+	"github.com/edsuuu/edgeling/internal/config"
+	"github.com/edsuuu/edgeling/internal/engine"
+	"github.com/edsuuu/edgeling/internal/guard"
+	"github.com/edsuuu/edgeling/internal/metrics"
+	"github.com/edsuuu/edgeling/internal/origin"
+	"github.com/edsuuu/edgeling/internal/purge"
+	"github.com/edsuuu/edgeling/internal/store"
 )
 
 func TestMain(m *testing.M) {
@@ -297,7 +297,7 @@ func (g *grid) expect(path, body string, hit bool, nodes ...*node) {
 		response := n.get(path)
 		status := response.Header().Get("Cache-Status")
 
-		if response.Code != http.StatusOK || response.Body.String() != body || strings.HasPrefix(status, "borda; hit") != hit {
+		if response.Code != http.StatusOK || response.Body.String() != body || strings.HasPrefix(status, "edgeling; hit") != hit {
 			g.t.Errorf("node %d, %s: %d %q %q; want %q, hit = %v", i, path, response.Code, response.Body, status, body, hit)
 		}
 	}
@@ -324,7 +324,7 @@ func (n *node) expectMetric(t *testing.T, line string) {
 }
 
 func isHit(status string) bool {
-	return strings.HasPrefix(status, "borda; hit")
+	return strings.HasPrefix(status, "edgeling; hit")
 }
 
 // Antes de ouvir os outros, um nó pode ter perdido uma invalidação: atende, mas não lê o cache.

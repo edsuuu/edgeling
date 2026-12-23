@@ -1,9 +1,9 @@
 falta: 128.7 ms
-Cache-Status: borda; fwd=miss; stored
+Cache-Status: edgeling; fwd=miss; stored
 acerto: 0.9 ms
 Age: 0
-Cache-Status: borda; hit; ttl=599
+Cache-Status: edgeling; hit; ttl=599
 depois do purge: 126.8 ms
-Cache-Status: borda; fwd=miss; stored
+Cache-Status: edgeling; fwd=miss; stored
 com X-Api-Key: 129.1 ms
-Cache-Status: borda; fwd=bypass; detail="header:x-api-key"
+Cache-Status: edgeling; fwd=bypass; detail="header:x-api-key"

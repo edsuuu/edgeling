@@ -10,11 +10,11 @@ body:
   - type: textarea
     attributes:
       label: Como reproduzir
-      description: Inclua o borda.toml sem tokens nem chaves e a saída de curl -i, com o Cache-Status.
+      description: Inclua o edgeling.toml sem tokens nem chaves e a saída de curl -i, com o Cache-Status.
     validations:
       required: true
   - type: input
     attributes:
-      label: Saída de borda version e sistema
+      label: Saída de edgeling version e sistema
     validations:
       required: true
