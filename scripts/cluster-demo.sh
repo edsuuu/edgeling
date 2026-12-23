@@ -157,9 +157,14 @@ survivors=$(echo 1 2 3 | tr -d "$owner")
 echo "kill -9 no nó $owner, dono do objeto, no meio de 200 requisições, e mais 30 aos outros dois"
 export WORK
 export -f request public_port
-for i in $(seq 100); do echo $survivors; done | xargs -n 1 -P 8 bash -c 'printf "%s\n" "$(request "$1")"' _ >"$WORK/durante" 2>/dev/null &
+: >"$WORK/durante"
+for i in $(seq 100); do echo $survivors; done | xargs -n 1 -P 8 bash -c 'printf "%s\n" "$(request "$1")"' _ >>"$WORK/durante" 2>/dev/null &
 traffic=$!
-sleep 0.5
+# Por contagem, e não por tempo: uma máquina rápida termina as 200 antes de qualquer pausa fixa.
+for attempt in $(seq 1000); do
+    [[ $(wc -l <"$WORK/durante") -ge 20 ]] && break
+    sleep 0.01
+done
 [[ -s $WORK/durante && $(wc -l <"$WORK/durante") -lt 200 ]] || fail "o nó não morreria no meio do tráfego"
 kill_node "$owner"
 wait "$traffic"

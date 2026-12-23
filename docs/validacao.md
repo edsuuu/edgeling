@@ -494,6 +494,7 @@ Nenhum reprova um dos 17 critérios.
 - Passos: passo 3 do README, com o `umask` padrão `022`.
 - Esperado: `admin.token` legível só pelo dono, ou um aviso do `borda check`.
 - Obtido: permissão `0644`, sem aviso. Em servidor com outros usuários, qualquer um deles pode fazer purge.
+- Corrigido: o README cria o arquivo com `umask 077`.
 
 ### Vídeo, prints e página
 
