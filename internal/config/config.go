@@ -135,6 +135,10 @@ func (c *Config) validate() error {
 		return errors.New("é preciso pelo menos um [[site]]")
 	}
 
+	if err := c.Cluster.validate(); err != nil {
+		return err
+	}
+
 	seen := map[string]bool{}
 
 	for i := range c.Sites {
@@ -170,6 +174,50 @@ func (c *Config) validate() error {
 		if err := validateHeaderList("drop_headers", site.DropHeaders); err != nil {
 			return fmt.Errorf("site %s: %w", site.Hosts[0], err)
 		}
+	}
+
+	return nil
+}
+
+// validate aceita a seção vazia (nó único). O nome de cada nó é o endereço dele, igual em todos os arquivos: é ele que
+// decide o dono de cada chave.
+func (c *Cluster) validate() error {
+	if len(c.Peers) == 0 {
+		if c.Self != "" || c.CAFile != "" || c.CertFile != "" || c.KeyFile != "" {
+			return errors.New("cluster.peers é obrigatório; sem outros nós, remova a seção [cluster]")
+		}
+
+		return nil
+	}
+
+	if c.Routing != "hash" && c.Routing != "none" {
+		return fmt.Errorf("cluster.routing %q: use hash ou none", c.Routing)
+	}
+
+	if c.CAFile == "" || c.CertFile == "" || c.KeyFile == "" {
+		return errors.New(`[cluster] exige ca_file, cert_file e key_file; crie-os com "borda cluster init" e "borda cluster cert"`)
+	}
+
+	seen := map[string]bool{}
+
+	for i, address := range append([]string{c.Self}, c.Peers...) {
+		field := "peers"
+
+		if i == 0 {
+			field = "self"
+		}
+
+		host, port, err := net.SplitHostPort(address)
+
+		if ip := net.ParseIP(host); err != nil || host == "" || port == "" || port == "0" || ip != nil && ip.IsUnspecified() {
+			return fmt.Errorf("cluster.%s %q: use o endereço que os outros nós alcançam, como 10.0.0.1:9181", field, address)
+		}
+
+		if seen[address] {
+			return fmt.Errorf("cluster.%s repete %q", field, address)
+		}
+
+		seen[address] = true
 	}
 
 	return nil

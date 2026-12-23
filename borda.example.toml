@@ -26,3 +26,13 @@ origin = "http://127.0.0.1:3000"
 # forward_headers = ["X-Requested-With"]    # seguem para a origem e entram na chave do cache
 # drop_headers = ["X-Amzn-Trace-Id"]        # removidos antes de chegar à origem
 # allow_private_origin = true               # origem por nome que resolve para rede interna, como localhost; IP escrito em origin não precisa
+
+# Vários servidores dividindo o cache. Crie os certificados com "borda cluster init" e "borda cluster cert --host IP".
+# A porta do cluster precisa estar aberta entre os nós, nos dois sentidos, e fechada para o resto.
+# [cluster]
+# self = "10.0.0.1:9181"                          # escrito igual em peers dos outros nós
+# peers = ["10.0.0.2:9181", "10.0.0.3:9181"]
+# routing = "hash"                                # hash divide o cache; none só propaga purge e escrita
+# ca_file = "/etc/borda/cluster-ca.pem"
+# cert_file = "/etc/borda/10.0.0.1.pem"
+# key_file = "/etc/borda/10.0.0.1.key"

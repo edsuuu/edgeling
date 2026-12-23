@@ -51,6 +51,15 @@ origin = "http://127.0.0.1:3000"
 func TestConfigRejects(t *testing.T) {
 	site := "[[site]]\nhosts = [\"a.test\"]\norigin = \"http://127.0.0.1:3000\"\n"
 
+	cluster := func(self, peers, rest string) string {
+		return base + site + "[cluster]\nself = \"" + self + "\"\npeers = [" + peers + "]\n" + rest
+	}
+	files := "ca_file = \"ca\"\ncert_file = \"c\"\nkey_file = \"k\"\n"
+
+	if _, err := load(t, cluster("10.0.0.1:9181", `"10.0.0.2:9181"`, files)); err != nil {
+		t.Errorf("valid cluster: %v", err)
+	}
+
 	tests := []struct {
 		name string
 		text string
@@ -68,6 +77,12 @@ func TestConfigRejects(t *testing.T) {
 		{"unknown key", base + site + "allow_private_orgin = true\n", "allow_private_orgin"},
 		{"bad size", "[cache]\ndir = \"/tmp/x\"\nmax_size = \"muito\"\n" + site, "max_size"},
 		{"no cache dir", site, "dir"},
+		{"cluster without peers", cluster("10.0.0.1:9181", "", files), "peers"},
+		{"cluster without files", cluster("10.0.0.1:9181", `"10.0.0.2:9181"`, ""), "ca_file"},
+		{"cluster self on every interface", cluster("0.0.0.0:9181", `"10.0.0.2:9181"`, files), "self"},
+		{"cluster peer without port", cluster("10.0.0.1:9181", `"10.0.0.2"`, files), "peers"},
+		{"cluster self among peers", cluster("10.0.0.1:9181", `"10.0.0.1:9181"`, files), "repete"},
+		{"bad routing", cluster("10.0.0.1:9181", `"10.0.0.2:9181"`, files+"routing = \"sim\"\n"), "routing"},
 		{"bad tls mode", base + "[tls]\nmode = \"sim\"\n" + site, "mode"},
 	}
 
