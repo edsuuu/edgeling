@@ -183,6 +183,6 @@ fi
 } >"$report"
 
 echo "$summary"
-[[ $attacks == ok ]] || echo "ataques manuais com falha: ver $report"
+[[ $attacks == ok ]] || { echo "ataques manuais com falha: ver $report"; exit 1; }
 # "Não testado" fica na lista acima; só reprovação derruba a cadeia de prova.
 [[ " ${pending[*]-} " != *" falhou "* ]]
