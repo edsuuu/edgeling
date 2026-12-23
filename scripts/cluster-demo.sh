@@ -96,6 +96,10 @@ start_node() {
     NODE_PIDS[$1]=$!
 }
 
+kill_node() {
+    { kill -9 "${NODE_PIDS[$1]}" && wait "${NODE_PIDS[$1]}"; } 2>/dev/null || true
+}
+
 metric() {
     curl -sS --noproxy '*' "http://127.0.0.1:$(admin_port "$1")/metrics" | grep "^$2" || true
 }
@@ -157,7 +161,7 @@ for i in $(seq 100); do echo $survivors; done | xargs -n 1 -P 8 bash -c 'printf 
 traffic=$!
 sleep 0.5
 [[ -s $WORK/durante && $(wc -l <"$WORK/durante") -lt 200 ]] || fail "o nó não morreria no meio do tráfego"
-{ kill -9 "${NODE_PIDS[$owner]}" && wait "${NODE_PIDS[$owner]}"; } 2>/dev/null || true
+kill_node "$owner"
 wait "$traffic"
 [[ $(wc -l <"$WORK/durante") -eq 200 ]] || fail "nem todas as 200 requisições terminaram"
 errors=$(grep -vc '^200$' "$WORK/durante" || true)
@@ -194,5 +198,27 @@ echo "POST no nó 3"
 seen=$(seen_in publicado)
 echo "POST invalidou em $seen/3"
 [[ $seen == 3 ]] || fail "um nó serviu o conteúdo de antes do POST"
+
+printf 'antigo' >"$WORK/corpo.txt"
+"$WORK/borda" purge -c "$WORK/no2.toml" --url http://demo.test/artigo
+[[ $(seen_in antigo) == 3 ]] || fail "os três deviam ter o conteúdo de antes da escrita"
+set -- $survivors
+echo "kill -9 no nó $owner, POST no nó $1, kill -9 no nó $1, e o nó $owner volta só com o nó $2 de pé"
+kill_node "$owner"
+[[ $(request "$1" -X POST -d publicar) == 200 ]] || fail "o POST não deu 200"
+kill_node "$1"
+log="$WORK/no$owner.log"
+synced=$(grep -c 'cluster sincronizado' "$log")
+start_node "$owner"
+# Sem pedir nada a ele: antes de sincronizar ele buscaria na origem e guardaria o conteúdo novo por cima do antigo.
+for attempt in $(seq 300); do
+    [[ $(grep -c 'cluster sincronizado' "$log") -gt $synced ]] && break
+    [[ $attempt -lt 300 ]] || fail "o nó $owner não sincronizou"
+    sleep 0.1
+done
+for node in "$owner" "$2"; do
+    [[ $(request "$node") == 200 && $(cat "$WORK/resposta.$node") == publicado ]] || fail "o nó $node serviu o conteúdo de antes do POST que o nó $owner perdeu"
+done
+echo "POST perdido pelo nó $owner chegou a ele pelo nó $2"
 
 echo "OK"
