@@ -161,7 +161,8 @@ pre b { font-weight: 700; color: var(--destaque); }
 .medida div > code { font-size: 13px; color: var(--texto-fraco); }
 
 .acerto { --traco: 4px; padding-block: 0 var(--s2); }
-.acerto .volta { inset-block: calc(50% - 14px); }
+/* Abaixo de 7px o traço fecha o vão e a volta vira uma barra. */
+.acerto .volta { inset-block: calc(50% - 14px); min-width: 7px; }
 .acerto .volta::after { top: calc(50% - 1px); }
 .acerto .volta::before, .acerto .volta::after { border-color: var(--acerto); }
 .acerto strong { font-size: clamp(112px, 15.5vw, 216px); line-height: .92; min-width: 0; color: var(--acerto); }
