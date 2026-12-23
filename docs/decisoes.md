@@ -188,3 +188,44 @@ A release tem de trazer `borda-linux-amd64`, `borda-linux-arm64`, `borda.service
 
 - A unidade systemd e o `install.sh` em Linux (criação do usuário, `systemctl`). Nesta máquina o `install.sh` só rodou com `DESTDIR`, baixando por `file://`.
 - ACME contra o Let's Encrypt e renovação de certificado.
+
+## T3: motor (22/12/2026)
+
+Substitui as pendências da T1 sobre invalidação por método, `Cache-Control` do cliente, `Expires`, status diferente de `200`, `Vary` refeito, `Upgrade` e corpo maior que o limite, e a lista "O que a T3 precisa fazer" da T2.
+
+### O que mudou nas interfaces do plano
+
+- `Writer.NewReader` devolve também `ok`: quem chega quando a escrita acabou de terminar volta ao cache em vez de receber um leitor vazio.
+- `Writer.Relay` entrega pela memória o que não vai para o disco. A arquitetura mandava continuar no arquivo até o fim, mas isso passaria de `max_size`, que o critério 13 proíbe. O ritmo é o do leitor mais lento.
+- `Meta.ID` identifica o corpo. Sem ele, um `304` atrasado colaria os cabeçalhos da versão antiga no corpo da nova; `UpdateMeta` responde `ErrReplaced`.
+- O último pedaço de um corpo com `Content-Length` só é liberado a quem lê depois de o objeto ser publicado. Quem recebeu a resposta inteira e pede de novo encontra o acerto.
+
+### Escolhas
+
+- **`CDN-Cache-Control` entrou** (não estava no plano). Quatro testes obrigatórios da suíte o exigem e o critério é zero `fail`. A alternativa era pular os testes marcados como `cdn_only`, e a borda faz esse papel. São poucas linhas em `rfc9111.ParseResponse`.
+- `VariantKey` ignora espaço em volta de vírgula e, em `Accept-Language`, maiúsculas. Sem isso o grupo `Vary` ficava em 77%, abaixo dos 80% exigidos; com isso, 88%, e navegadores com grafias diferentes dividem o objeto.
+- `Expires` e `Date` com hora de um dígito ou espaço repetido são inválidos. O Go os aceita, a RFC 9110 não, e a suíte reprovava.
+- Os nomes do `Vary` de uma URL só aumentam. Trocar a lista a cada resposta faria dois clientes alternarem a chave um do outro. São lembrados mesmo quando a resposta não é guardada, para não refazer a busca toda vez, até 10.000 URLs sem objeto.
+- `ignore_client_cache_control` ignora também o `no-store` da requisição. Deixar um deles valendo manteria aberta a porta que a opção fecha.
+- `X-HTTP-Method-Override` e os dois parecidos seguem para a origem em escrita e continuam retirados em `GET` e `HEAD` (pendência da T4).
+- Só `Upgrade: websocket` abre túnel. `h2c` levaria o cliente direto à origem, por fora da tabela de cabeçalhos.
+- `only-if-cached` com cabeçalho desconhecido responde `504` sem ir à origem.
+- `HEAD` sem objeto vai sozinho à origem e não grava.
+- Resposta `1xx` da origem chega a quem fez a busca, e não a quem só esperou por ela, nem a cliente HTTP/1.0.
+- `500`, `502`, `503` e `504` contam como falha para `stale-if-error`; fora dessa janela, seguem para o cliente como vieram.
+- Sem conseguir validar um objeto com `must-revalidate`, `proxy-revalidate` ou `s-maxage`, a resposta é `504` (§5.2.2.2).
+- Origem que passa 60 s sem mandar um byte no meio de um corpo que está sendo gravado é cortada. A busca não depende de nenhum cliente, e sem limite prenderia todos os que chegassem depois.
+
+### Suíte `cache-tests`
+
+- Resultado em `9cb2113`: zero `fail`; frescor 34 de 37, `Vary` 24 de 27, validação 21 de 22, invalidação 8 de 8. As exceções de `qa/cache-tests-esperado.json` trazem o motivo.
+- O classificador também reprova teste que não rodou (fora os marcados como só de navegador) e exceção que deixou de acontecer. Sai com `2` quando ele mesmo quebra, para o controle negativo não tomar um defeito dele por reprovação.
+- Os testes `interim-*` paravam em `AbortError` até sem proxy nenhum: a suíte passa um `Agent` do `undici` 8 ao `fetch` do Node 24, que traz o 7. O patch corrige a chamada.
+- A suíte não tem `package-lock.json`. O `undici`, única dependência usada na execução, fica travado em `qa/package-lock.json`.
+
+### Limites
+
+- O que a borda deixa de aproveitar por escolha, e a suíte mostra como opcional: frescor por heurística, resposta só com `no-cache`, pedaços de `206`, ordem das línguas em `Accept-Language` e `POST` com frescor explícito.
+- Uma resposta de erro sem prazo não é dividida: com a origem respondendo `503`, cada cliente que esperava faz a própria busca.
+- Origem que manda `Transfer-Encoding` desconhecido recebe `502`.
+- Data no formato antigo (RFC 850) com ano de dois dígitos segue a regra do Go: `70` é 1970.

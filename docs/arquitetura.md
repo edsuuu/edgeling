@@ -29,7 +29,7 @@ cluster (mTLS, :9181):  requisições encaminhadas, /cluster/purge, /cluster/pur
 
 | Pacote | Responsabilidade | Depende de |
 |---|---|---|
-| `internal/rfc9111` | Política pura da RFC 9111 e da RFC 5861. Sem rede, sem disco, sem relógio (recebe `now`). | `net/http` só pelo tipo `http.Header` |
+| `internal/rfc9111` | Política pura das RFC 9111, 5861 e 9213. Sem rede, sem disco, sem relógio (recebe `now`). | `net/http` só pelo tipo `http.Header` |
 | `internal/purge` | Marcas de invalidação, carimbo monotônico e diário em arquivo. | disco |
 | `internal/store` | Objetos em disco, índice em memória, LRU, escrita em voo com leitores acompanhando. | disco |
 | `internal/guard` | Admissão: `Host` para site, método, forma do alvo, limites, chave primária, classe de cada cabeçalho. | `config` |
@@ -49,8 +49,8 @@ Dependências externas: `github.com/BurntSushi/toml` v1.6.0 e `golang.org/x/cryp
 ## Fluxo de uma requisição
 
 1. `serve` aceita a conexão. Limites: cabeçalhos até 16 KB, `ReadHeaderTimeout` 10 s, `IdleTimeout` 120 s, TLS mínimo 1.2.
-2. `guard.Admit` normaliza o `Host` (minúsculas, sem porta, sem ponto final) e procura o site. Sem site: `421`. Alvo em forma absoluta para outro host, `CONNECT`, `TRACE`: recusa. Monta a chave primária `esquema://host/caminho?query` com os mesmos bytes que irão para a origem. Veredito `bypass` para método diferente de `GET`/`HEAD`, `GET` com corpo, `Upgrade` e `Cache-Control: no-store` na requisição. Para `GET`/`HEAD`, devolve também os nomes dos cabeçalhos desconhecidos (ver "Cabeçalhos da requisição").
-3. Bypass vai por `httputil.ReverseProxy` com o transporte de `origin`. Nada é lido nem escrito no cache. Método inseguro com resposta 2xx ou 3xx invalida, antes de responder ao cliente, a URL alvo e, se forem do mesmo host, `Location` e `Content-Location` (§4.4): neste nó e, com cluster, em todos os nós vivos (ver "Invalidação por método").
+2. `guard.Admit` normaliza o `Host` (minúsculas, sem porta, sem ponto final) e procura o site. Sem site: `421`. Alvo em forma absoluta para outro host, `CONNECT`, `TRACE`: recusa. Monta a chave primária `esquema://host/caminho?query` com os mesmos bytes que irão para a origem. Veredito `bypass` para método diferente de `GET`/`HEAD`, `GET` com corpo, `Upgrade` e `Cache-Control: no-store` na requisição (este último só sem `ignore_client_cache_control`). Para `GET`/`HEAD`, devolve também os nomes dos cabeçalhos desconhecidos (ver "Cabeçalhos da requisição").
+3. Bypass vai por `httputil.ReverseProxy` com o transporte de `origin`. Nada é lido nem escrito no cache. De `Upgrade`, só `websocket` abre túnel: com `h2c` o cliente falaria direto com a origem, por fora da admissão. Método inseguro com resposta 2xx ou 3xx invalida, antes de responder ao cliente, a URL alvo e, se forem do mesmo host, `Location` e `Content-Location` (§4.4): neste nó e, com cluster, em todos os nós vivos (ver "Invalidação por método").
 4. Veredito `cache` com cluster ligado: `cluster.Route(chave)`. Se o dono é outro nó vivo, a requisição segue por mTLS para ele e a resposta é repassada sem armazenar aqui. O salto leva o IP do cliente em `Borda-Client-IP` e o esquema original em `Borda-Proto`, aceitos só no listener do cluster. Erro de conexão antes do primeiro byte: marca o nó como fora e atende localmente.
 5. `engine` consulta `store` pela chave primária e descobre os nomes do `Vary` já conhecidos. Requisição com cabeçalho desconhecido que esses nomes não cobrem segue por passagem direta. As demais: monta a requisição para a origem, calcula a chave da variante sobre ela e, se achou objeto e `purge.Valid` confirma, `rfc9111.Decide` diz se serve, revalida, serve antigo revalidando em segundo plano ou trata como falta.
 6. Acerto com status `200`: `http.ServeContent` sobre o arquivo entrega o corpo e resolve `Range`, `If-Range`, `If-None-Match` e `If-Modified-Since` do cliente. Para não inventar `Content-Type` quando a origem não mandou, o cabeçalho é declarado vazio antes da chamada. Acerto com outro status (`301`, `404`, `410`…): a borda escreve o status e os cabeçalhos guardados e copia o corpo; `ServeContent` não é usado porque sempre responde `200` ou `206`. `Age` é calculado na hora nos dois casos.
@@ -70,6 +70,8 @@ Cada cabeçalho do cliente cai em uma classe. A tabela mora em `guard`; `origin.
 | Nunca seguem | `X-Forwarded-*`, `Forwarded`, `X-Original-URL`, `X-Rewrite-URL`, `X-HTTP-Method-Override`, `X-HTTP-Method`, `X-Method-Override`, hop-by-hop, `Borda-*`, e nome com `_` que imita um da tabela (`X_Forwarded_Host`) | não; a borda escreve `Host`, `Via`, `X-Forwarded-For`, `X-Forwarded-Proto` e `X-Forwarded-Host` | pelo valor que a borda escreveu |
 | Desconhecidos | qualquer outro: `X-Api-Key`, `X-Requested-With`, `X-Inertia`, `RSC`… | sim | ver passagem direta |
 
+Em `POST`, `PUT`, `PATCH` e `DELETE` os três cabeçalhos de troca de método seguem para a origem: numa escrita eles não envenenam nada, e há APIs que dependem deles.
+
 **Passagem direta.** Requisição com cabeçalho desconhecido que o `Vary` conhecido da URL não cobre não é respondida do cache e não entra em voo. Vai sozinha para a origem com os cabeçalhos desconhecidos junto, e a resposta vai só para esse cliente. Ela só é armazenada se for armazenável e o `Vary` dela citar todos os desconhecidos enviados, que então passam a ser chaveados. Assim `GET /api/pedidos` com `X-Api-Key` chega inteiro à origem e nunca vira objeto, e a primeira requisição com `X-Inertia: true` já grava a variante certa. O operador vê o motivo em `Cache-Status` e no log de acesso. Para dar cache a um cabeçalho que a origem não declara no `Vary`, ele entra em `forward_headers` (passa a ser chaveado). Para um cabeçalho que um balanceador na frente injeta em toda requisição (um id de rastreio), `drop_headers`.
 
 Duas regras valem em qualquer caminho e são o que os testes atacam:
@@ -88,10 +90,11 @@ Para os cabeçalhos da classe base, quem garante a variante é a origem: se a re
 - **Frescor:** `s-maxage`, depois `max-age`, depois `Expires - Date`. Não há heurística: `Last-Modified` sozinho não dá prazo a nada. Informação de frescor inválida ou duplicada conta como expirado. `max-age` acima de 2³¹ vira 2³¹.
 - **Erros:** status ≥ 400 tem teto de 60 s de frescor.
 - **Idade:** fórmula do §4.2.3 com `request_time`, `response_time`, `Date` e `Age` recebidos. Diferenças negativas viram zero.
-- **Diretivas do cliente:** `no-cache`, `max-age`, `min-fresh`, `max-stale` e `only-if-cached` (responde `504` sem objeto utilizável) são respeitadas. `ignore_client_cache_control = true` no site desliga isso.
+- **Diretivas do cliente:** `no-cache`, `max-age`, `min-fresh`, `max-stale` e `only-if-cached` (responde `504` sem objeto utilizável) são respeitadas. `ignore_client_cache_control = true` no site desliga isso, inclusive o `no-store`.
+- **`CDN-Cache-Control` (RFC 9213):** quando é um Dictionary válido, vale no lugar de `Cache-Control` e de `Expires`. Com erro de sintaxe, a RFC manda ignorar o campo inteiro, e volta a valer o `Cache-Control`.
 - **Validação:** `If-None-Match` com o `ETag` armazenado e `If-Modified-Since` com o `Last-Modified`, os dois quando existem (§4.3.1). `304` com `ETag` de outra representação não atualiza nada (§4.3.4). O `304` aceito atualiza os cabeçalhos armazenados (§3.2) regravando só o arquivo de metadados.
 - **Antigo (stale):** proibido com `must-revalidate`, `proxy-revalidate`, `s-maxage` e `no-cache`. Permitido com `stale-while-revalidate`, `stale-if-error` (erro de rede ou 500, 502, 503, 504) e `max-stale` do cliente. Consequência que o README avisa: `s-maxage=60, stale-while-revalidate=300` nunca serve o antigo, porque `s-maxage` implica `proxy-revalidate` (§5.2.2.10). Quem quer o antigo usa `max-age` no lugar de `s-maxage`.
-- **Variantes:** chave da variante é a primária mais os valores, na requisição montada para a origem, dos cabeçalhos chaveados e dos citados no `Vary`, em ordem alfabética. No máximo 64 variantes por chave; passou, sai a mais antiga.
+- **Variantes:** chave da variante é a primária mais os valores, na requisição montada para a origem, dos cabeçalhos chaveados e dos citados no `Vary`, em ordem alfabética. Espaço em volta de vírgula não conta, nem maiúscula em `Accept-Language` (§4.1). No máximo 64 variantes por chave; passou, sai a mais antiga. Os nomes do `Vary` de uma URL só aumentam: se a origem alterna entre dois `Vary`, os dois entram na chave.
 - **`Accept-Encoding`:** vai para a origem normalizado em um de quatro valores, e é esse valor que entra na chave: `br, gzip` (cliente aceita os dois), `br`, `gzip` ou `identity`. Codificação com `q=0` conta como não aceita. O transporte usa `DisableCompression: true`, para o Go não acrescentar `gzip` nem descomprimir por conta própria. Resposta com `Content-Encoding` entra na variante por `Accept-Encoding` mesmo quando a origem esqueceu o `Vary` (nginx com `gzip_vary off`, o padrão), para que cliente sem suporte não receba bytes comprimidos.
 
 ## Coalescência
@@ -99,11 +102,12 @@ Para os cabeçalhos da classe base, quem garante a variante é a origem: se a re
 Um voo por chave. O primeiro a chegar é o líder e faz a busca; os demais esperam os cabeçalhos.
 
 - Resposta armazenável: os seguidores leem do arquivo temporário à medida que ele cresce. Nada de corpo em memória.
-- Resposta não armazenável: os seguidores não recebem essa resposta. Cada um busca a sua, e a chave fica marcada por 10 s para que os próximos nem entrem na fila (hit-for-miss).
+- Resposta não armazenável, ou que exige validação a cada uso (`no-cache`, `max-age=0`): os seguidores não recebem essa resposta. Cada um busca a sua, e a chave fica marcada por 10 s para que os próximos nem entrem na fila (hit-for-miss).
 - `Vary` revelou que o seguidor é de outra variante: ele reentra com a chave da variante.
-- A busca não morre se o líder desconectar (`context.WithoutCancel`), só pelos limites de tempo da origem.
+- A busca não morre se o líder desconectar (`context.WithoutCancel`), só pelos limites de tempo da origem ou por 60 s sem um byte do corpo. A que não será gravada é de um cliente só e morre com ele.
+- Falha da origem também é dividida: quem esperava recebe o mesmo erro, ou o antigo quando `stale-if-error` cobre.
 - Origem cortou no meio: os clientes têm a conexão abortada e nada é armazenado.
-- Passou de `max_object_size` sem `Content-Length`: quem já está lendo recebe tudo; o arquivo é descartado no fim.
+- Passou de `max_object_size` sem `Content-Length`: quem já está lendo recebe tudo; o que passou do limite segue pela memória, no ritmo do leitor mais lento, sem ir ao disco. Vale o mesmo quando o disco enche no meio.
 - Revalidação e revalidação em segundo plano usam o mesmo voo.
 - Passagem direta não entra em voo: cada requisição com cabeçalho desconhecido faz a própria busca. É o mesmo custo de um bypass.
 

@@ -58,4 +58,4 @@ Cada um é conferido com sim ou não. O comando e a saída ficam em `docs/valida
 - Certificado real do Let's Encrypt exige domínio e IP público. Na v1 o ACME é provado com Pebble.
 - Teste do serviço systemd só roda em Linux. O Docker desta máquina está desligado; a prova fica no job de CI.
 - Cluster é provado com 3 processos na mesma máquina, não com servidores em redes diferentes.
-- A suíte `cache-tests` roda com um patch de poucas linhas (`qa/cache-tests.patch`): ela identifica cada requisição por cabeçalhos próprios (`Req-Num`, `Test-ID`, `Test-Name`), que para a borda são desconhecidos e levariam tudo para a passagem direta. O patch leva esses dados em `User-Agent` e prende o servidor da suíte em `127.0.0.1`.
+- A suíte `cache-tests` roda com um patch de poucas linhas (`qa/cache-tests.patch`): ela identifica cada requisição por cabeçalhos próprios (`Req-Num`, `Test-ID`, `Test-Name`), que para a borda são desconhecidos e levariam tudo para a passagem direta. O patch leva esses dados em `User-Agent`, prende o servidor da suíte em `127.0.0.1` e corrige o cliente dela nos testes de `1xx`, que não rodam no Node 24.
