@@ -1,0 +1,38 @@
+// Comando borda: cache HTTP na frente da sua origem.
+package main
+
+import (
+	"errors"
+	"fmt"
+	"os"
+)
+
+var version = "dev"
+
+const usage = `uso:
+  borda run -c borda.toml   sobe o serviço
+  borda version             mostra a versão`
+
+func main() {
+	if err := dispatch(os.Args[1:]); err != nil {
+		fmt.Fprintln(os.Stderr, "borda:", err)
+		os.Exit(1)
+	}
+}
+
+func dispatch(args []string) error {
+	if len(args) == 0 {
+		return errors.New(usage)
+	}
+
+	switch args[0] {
+	case "run":
+		return run(args[1:])
+	case "version":
+		fmt.Println("borda", version)
+
+		return nil
+	}
+
+	return fmt.Errorf("comando desconhecido %q\n%s", args[0], usage)
+}
