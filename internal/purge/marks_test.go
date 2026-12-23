@@ -196,6 +196,10 @@ func TestJournalDamage(t *testing.T) {
 				t.Errorf("unrelated object: Valid = %v, want %v", got, test.untouched)
 			}
 
+			if same := reopened.Epoch() == m.Epoch(); same != test.untouched {
+				t.Errorf("same epoch = %v, want %v", same, test.untouched)
+			}
+
 			apply(t, reopened, KindURL, "http://site.test/b")
 			final := open(t, dir)
 

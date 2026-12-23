@@ -42,8 +42,10 @@ func (m *Marks) load(dir string) error {
 
 	damaged, lost := m.replay(content)
 
-	// Um registro perdido pode ser de um purge que respondeu 200: tudo o que veio antes deixa de valer.
+	// Um registro perdido pode ser de um purge que respondeu 200: tudo o que veio antes deixa de valer. As posições
+	// também mudaram, e a época nova avisa os outros nós.
 	if lost {
+		m.epoch = newEpoch()
 		m.floor = m.next()
 		slog.Warn("diário de purge estragado; o cache anterior deixa de valer", "path", m.path)
 	}
@@ -65,8 +67,6 @@ func (m *Marks) replay(content []byte) (damaged, lost bool) {
 	var first header
 
 	if len(lines) == 0 || json.Unmarshal(lines[0], &first) != nil || first.Epoch == 0 {
-		m.epoch = newEpoch()
-
 		return true, true
 	}
 
@@ -104,8 +104,8 @@ func (m *Marks) append(e entry) error {
 	return nil
 }
 
-// rewrite troca o arquivo inteiro de uma vez: temporário, fsync, rename e fsync do diretório.
-func (m *Marks) rewrite() (err error) {
+// rewrite grava o diário inteiro de novo.
+func (m *Marks) rewrite() error {
 	m.dirty = true
 
 	var content bytes.Buffer
@@ -122,7 +122,18 @@ func (m *Marks) rewrite() (err error) {
 		}
 	}
 
-	temporary := m.path + ".tmp"
+	if err := ReplaceFile(m.path, content.Bytes()); err != nil {
+		return err
+	}
+
+	m.dirty = false
+
+	return nil
+}
+
+// ReplaceFile troca o conteúdo de path de uma vez e só volta com ele no disco.
+func ReplaceFile(path string, content []byte) (err error) {
+	temporary := path + ".tmp"
 
 	defer func() {
 		if err != nil {
@@ -130,15 +141,15 @@ func (m *Marks) rewrite() (err error) {
 		}
 	}()
 
-	if err := writeSynced(temporary, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, content.Bytes()); err != nil {
+	if err := writeSynced(temporary, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, content); err != nil {
 		return err
 	}
 
-	if err := os.Rename(temporary, m.path); err != nil {
+	if err := os.Rename(temporary, path); err != nil {
 		return err
 	}
 
-	directory, err := os.Open(filepath.Dir(m.path))
+	directory, err := os.Open(filepath.Dir(path))
 
 	if err != nil {
 		return err
@@ -146,13 +157,7 @@ func (m *Marks) rewrite() (err error) {
 
 	defer directory.Close()
 
-	if err := directory.Sync(); err != nil {
-		return err
-	}
-
-	m.dirty = false
-
-	return nil
+	return directory.Sync()
 }
 
 func writeSynced(path string, flag int, content []byte) (err error) {

@@ -168,8 +168,12 @@ func (m *Marks) Valid(primary string, tags []string, stamp uint64) bool {
 }
 
 // Since devolve os registros a partir da posição index do diário e a posição seguinte. gap: o diário é outro
-// (epoch) ou já descartou o que faltava ler.
+// (epoch) ou já descartou o que faltava ler. Espera a gravação em curso: outro nó não pode guardar uma posição que
+// uma queda deste desfaria.
 func (m *Marks) Since(epoch, index uint64) (recs []Record, next uint64, gap bool) {
+	m.writing.Lock()
+	defer m.writing.Unlock()
+
 	m.mutex.RLock()
 	defer m.mutex.RUnlock()
 
