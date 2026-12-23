@@ -23,6 +23,12 @@ import (
 )
 
 func run(args []string) error {
+	// Antes de tudo: ler um cache grande leva segundos, e um SIGHUP sem tratamento mataria o processo.
+	// O canal guarda o sinal até serve.Run recarregar.
+	hangup := make(chan os.Signal, 1)
+	signal.Notify(hangup, syscall.SIGHUP)
+	defer signal.Stop(hangup)
+
 	path, cfg, err := load("run", args)
 
 	if err != nil {
@@ -40,7 +46,7 @@ func run(args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	return serve.Run(ctx, cfg, public, administration, nil, reload)
+	return serve.Run(ctx, hangup, cfg, public, administration, nil, reload)
 }
 
 // load lê o -c do subcomando e o arquivo que ele aponta.

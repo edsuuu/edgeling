@@ -9,9 +9,7 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"os/signal"
 	"sync"
-	"syscall"
 	"time"
 
 	"github.com/edsuuu/borda/internal/config"
@@ -27,21 +25,22 @@ type running struct {
 	servers   []*http.Server
 	addresses map[string]string
 	failed    chan error
-	hangup    chan os.Signal
 }
 
-// Run atende até o contexto encerrar. O listener do cluster é da T7.
-func Run(ctx context.Context, cfg *config.Config, public, admin, _ http.Handler, reload ReloadFunc) error {
-	server, err := start(cfg, public, admin, reload)
+// Run atende até o contexto encerrar e recarrega a cada sinal em hangup. Quem chama registra o SIGHUP antes
+// de qualquer preparo demorado, para o sinal que chega na subida virar recarga em vez de matar o processo.
+// O listener do cluster é da T7.
+func Run(ctx context.Context, hangup <-chan os.Signal, cfg *config.Config, public, admin, _ http.Handler, reload ReloadFunc) error {
+	server, err := start(cfg, public, admin)
 
 	if err != nil {
 		return err
 	}
 
-	return server.wait(ctx, reload)
+	return server.wait(ctx, hangup, reload)
 }
 
-func start(cfg *config.Config, public, admin http.Handler, reload ReloadFunc) (*running, error) {
+func start(cfg *config.Config, public, admin http.Handler) (*running, error) {
 	secure, err := newSecure(cfg)
 
 	if err != nil {
@@ -53,12 +52,6 @@ func start(cfg *config.Config, public, admin http.Handler, reload ReloadFunc) (*
 		plain:     public,
 		addresses: map[string]string{},
 		failed:    make(chan error, 3),
-		hangup:    make(chan os.Signal, 1),
-	}
-
-	// Antes de abrir as portas: sem isto um SIGHUP encerraria o processo.
-	if reload != nil {
-		signal.Notify(server.hangup, syscall.SIGHUP)
 	}
 
 	if cfg.TLS.Mode != "off" {
@@ -127,14 +120,14 @@ func (r *running) listen(name, address string, handler http.Handler, secure *sec
 	return r.addresses[name], nil
 }
 
-func (r *running) wait(ctx context.Context, reload ReloadFunc) error {
+func (r *running) wait(ctx context.Context, hangup <-chan os.Signal, reload ReloadFunc) error {
 	defer r.close()
 
 	for {
 		select {
 		case err := <-r.failed:
 			return err
-		case <-r.hangup:
+		case <-hangup:
 			r.reload(reload)
 		case <-ctx.Done():
 			return r.shutdown()
@@ -181,8 +174,6 @@ func (r *running) shutdown() error {
 }
 
 func (r *running) close() {
-	signal.Stop(r.hangup)
-
 	for _, server := range r.servers {
 		server.Close()
 	}

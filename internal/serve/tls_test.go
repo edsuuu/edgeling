@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
@@ -117,10 +118,17 @@ var hello = http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { io.W
 func serveTest(t *testing.T, cfg *config.Config, public http.Handler, reload ReloadFunc) (*running, context.CancelFunc, <-chan error) {
 	t.Helper()
 
-	server, err := start(cfg, public, http.NotFoundHandler(), reload)
+	server, err := start(cfg, public, http.NotFoundHandler())
 
 	if err != nil {
 		t.Fatal(err)
+	}
+
+	hangup := make(chan os.Signal, 1)
+
+	if reload != nil {
+		signal.Notify(hangup, syscall.SIGHUP)
+		t.Cleanup(func() { signal.Stop(hangup) })
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -128,7 +136,7 @@ func serveTest(t *testing.T, cfg *config.Config, public http.Handler, reload Rel
 	finished := make(chan struct{})
 
 	go func() {
-		done <- server.wait(ctx, reload)
+		done <- server.wait(ctx, hangup, reload)
 		close(finished)
 	}()
 

@@ -165,6 +165,7 @@ Substitui as pendências da T1 sobre `tls.mode`, `SIGHUP` e `redirect_http`.
 ### O que mudou nas interfaces do plano
 
 - A recarga é `serve.ReloadFunc func() (cfg, apply func(), err error)`. `serve` lê os certificados da configuração nova e só então chama `apply`, que troca `guard` e transportes. Com a assinatura antiga, um certificado quebrado deixaria os sites novos valendo com os certificados velhos.
+- `serve.Run` recebe o canal do `SIGHUP`, registrado na primeira linha de `run()`. Registrado só ao abrir as portas, um `systemctl reload` durante a leitura de um cache grande matava o processo, e o systemd não religa quem sai por `SIGHUP`. O sinal que chega na subida vira uma recarga logo depois.
 - `serve.Check(cfg)` é a validação de TLS, usada pela subida, pela recarga e pelo `borda check`.
 
 ### Escolhas
