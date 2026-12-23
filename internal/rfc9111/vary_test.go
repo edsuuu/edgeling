@@ -72,6 +72,24 @@ func TestVariantKey(t *testing.T) {
 		t.Error("two lines and one list should give the same key")
 	}
 
+	if VariantKey(primary, names, fields("X-A", "1,2")) != VariantKey(primary, names, fields("X-A", "1 ,  2")) {
+		t.Error("the space around a comma should not change the key")
+	}
+
+	if VariantKey(primary, names, fields("X-A", `"1,2"`)) == VariantKey(primary, names, fields("X-A", `"1, 2"`)) {
+		t.Error("the space inside quotes is content")
+	}
+
+	language := []string{"Accept-Language"}
+
+	if VariantKey(primary, language, fields("Accept-Language", "pt-BR")) != VariantKey(primary, language, fields("Accept-Language", "pt-br")) {
+		t.Error("language tags are case-insensitive")
+	}
+
+	if VariantKey(primary, names, fields("X-A", "a")) == VariantKey(primary, names, fields("X-A", "A")) {
+		t.Error("the case of an unknown header is content")
+	}
+
 	if VariantKey(primary, []string{"a"}, fields("A", "b:")) == VariantKey(primary, []string{"a:b"}, fields()) {
 		t.Error("name and value should not run together")
 	}

@@ -36,7 +36,7 @@ func Decide(req http.Header, honorClient bool, s Stored, now time.Time) Verdict 
 		client = ParseCacheControl(req)
 	}
 
-	response := ParseCacheControl(s.Header)
+	response := ParseResponse(s.Header)
 	lifetime, explicit := FreshnessLifetime(s.Status, s.Header)
 	age := CurrentAge(s, now)
 	verdict := Verdict{Action: fetchAction(client, s.Header), TTL: lifetime - age}

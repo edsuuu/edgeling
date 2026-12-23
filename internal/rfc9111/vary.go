@@ -33,10 +33,30 @@ func VariantKey(primary string, names []string, sent http.Header) string {
 	key.WriteString(primary)
 
 	for _, name := range normalizeNames(names) {
-		key.WriteString("\n" + name + ":" + strconv.Quote(strings.Join(sent.Values(name), ", ")))
+		key.WriteString("\n" + name + ":" + strconv.Quote(normalizeValue(name, strings.Join(sent.Values(name), ","))))
 	}
 
 	return key.String()
+}
+
+// normalizeValue junta as grafias que o §4.1 deixa tratar como iguais. Com aspas o valor fica como veio: ali o
+// espaço é conteúdo.
+func normalizeValue(name, value string) string {
+	if strings.Contains(value, `"`) {
+		return value
+	}
+
+	if name == "accept-language" {
+		value = strings.ToLower(value)
+	}
+
+	items := strings.Split(value, ",")
+
+	for i, item := range items {
+		items[i] = strings.TrimSpace(item)
+	}
+
+	return strings.Join(items, ",")
 }
 
 // Tags junta Surrogate-Key (por espaço) e Cache-Tag (por vírgula).

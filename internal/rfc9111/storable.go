@@ -9,7 +9,7 @@ func Storable(req *http.Request, status int, resp http.Header) (ok bool, reason 
 		return false, "method"
 	}
 
-	directives := ParseCacheControl(resp)
+	directives := ParseResponse(resp)
 
 	if !storableStatus(status, directives) {
 		return false, "status"

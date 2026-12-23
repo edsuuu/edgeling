@@ -65,3 +65,36 @@ func TestParseCacheControl(t *testing.T) {
 		})
 	}
 }
+
+func TestParseResponse(t *testing.T) {
+	fallback := Directives{NoStore: true}
+	long := Directives{MaxAge: 100 * time.Second, HasMaxAge: true, Targeted: true}
+
+	tests := []struct {
+		name  string
+		value string
+		want  Directives
+	}{
+		{"2.2 targeted field replaces Cache-Control", "max-age=100", long},
+		{"2.2 no-store", "no-store", Directives{NoStore: true, Targeted: true}},
+		{"2.2 empty field is ignored", " ", fallback},
+		{"2.1 extensions of every type", `max-age=100, a, b=?1, c="x, \"no-store\"", d=1.5, e=tok/en;p=1; q, f=:YQ==:`, long},
+		{"2.1 syntax error", "max-age=100, &&&", fallback},
+		{"2.1 space before equals", "max-age =100", fallback},
+		{"2.1 space after equals", "max-age= 100", fallback},
+		{"2.1 upper case is not a dictionary key", "Max-Age=100", fallback},
+		{"2.1 trailing comma", "max-age=100,", fallback},
+		{"2.1 wrong type", `max-age="100"`, fallback},
+		{"2.1 missing value", "max-age", fallback},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			got := ParseResponse(fields("Cdn-Cache-Control", test.value, "Cache-Control", "no-store"))
+
+			if got != test.want {
+				t.Errorf("got  %+v\nwant %+v", got, test.want)
+			}
+		})
+	}
+}
