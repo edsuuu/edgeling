@@ -157,3 +157,33 @@ Provado nesta máquina: `gravar.py` (pty), xterm.js no Chrome headless por `play
 
 - Da 65ª tag em diante, a tag é descartada e o purge por ela não alcança o objeto.
 - `Location` que mistura byte cru proibido e `%2F` no mesmo caminho pode não bater com a chave do `guard`, e o objeto dessa URL não é invalidado. A URL alvo da escrita não tem esse limite.
+
+## T6: TLS, recarga e instalação (22/12/2026)
+
+Substitui as pendências da T1 sobre `tls.mode`, `SIGHUP` e `redirect_http`.
+
+### O que mudou nas interfaces do plano
+
+- A recarga é `serve.ReloadFunc func() (cfg, apply func(), err error)`. `serve` lê os certificados da configuração nova e só então chama `apply`, que troca `guard` e transportes. Com a assinatura antiga, um certificado quebrado deixaria os sites novos valendo com os certificados velhos.
+- `serve.Check(cfg)` é a validação de TLS, usada pela subida, pela recarga e pelo `borda check`.
+
+### Escolhas
+
+- `[server]`, `[cache]` e `[tls]` não mudam no `SIGHUP`: a recarga inteira é recusada com essa mensagem, em vez de aplicar metade em silêncio.
+- Com TLS ligado, o listener HTTP continua servindo os sites sem `redirect_http`. O redirecionamento é `308`, para o `POST` continuar `POST`, e leva a porta do HTTPS quando ela não é 443.
+- Nome fora da configuração, ou conexão sem SNI (acesso por IP), falha no handshake.
+- `tls.mode = "files"` recusa subir se o certificado não vale para todos os `hosts` do site. `acme` recusa `cert_file`, `key_file`, IP e nome sem ponto.
+- O ACME usa só TLS-ALPN-01: a porta 443 precisa estar aberta para a internet. Certificados e conta ficam em `<cache.dir>/acme` (modo 0700); apagar o cache os pede de novo, e o Let's Encrypt limita quantos emite por semana. Uma chave de configuração própria entra se isso incomodar.
+- O teste do ACME roda o Pebble dentro do próprio processo (dependência só de teste), com API em 4150, um DNS mínimo em 4151 e a borda em 4152. A interface de administração do Pebble não é usada: a raiz sai direto do objeto.
+- `github.com/miekg/dns`, que já vinha com o Pebble, virou dependência direta de teste por causa desse DNS.
+- O serviço systemd roda como usuário fixo `borda`, criado pelo `install.sh`, e não `DynamicUser`: o operador precisa dar a esse usuário a leitura das chaves dos certificados.
+- `systemctl reload` roda `borda check` antes do `SIGHUP`, para arquivo errado falhar à vista.
+
+### O que a T8 precisa publicar
+
+A release tem de trazer `borda-linux-amd64`, `borda-linux-arm64`, `borda.service` e `SHA256SUMS` (saída de `sha256sum` sobre os três). O job `install-smoke` pode apontar `BORDA_BASE_URL=file://...` para uma pasta montada no CI e rodar `deploy/install.sh` como root.
+
+### Não testado
+
+- A unidade systemd e o `install.sh` em Linux (criação do usuário, `systemctl`). Nesta máquina o `install.sh` só rodou com `DESTDIR`, baixando por `file://`.
+- ACME contra o Let's Encrypt e renovação de certificado.
