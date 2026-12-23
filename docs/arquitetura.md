@@ -35,9 +35,9 @@ cluster (mTLS, :9181):  requisições encaminhadas, /cluster/purge, /cluster/pur
 | `internal/guard` | Admissão: `Host` para site, método, forma do alvo, limites, chave primária, classe de cada cabeçalho. | `config` |
 | `internal/origin` | Transporte para a origem com bloqueio de endereço na conexão, montagem da requisição pela tabela de cabeçalhos e normalização de `Accept-Encoding`. | `config` |
 | `internal/engine` | Orquestra: consulta, coalescência, passagem direta, busca, revalidação, stale, Range, invalidação por método. | os cinco acima, `metrics` |
-| `internal/cluster` | Nós, hash rendezvous, encaminhamento, propagação e recuperação de purge, invalidação por método entre nós, certificados do cluster. | `purge` |
+| `internal/cluster` | Nós, hash rendezvous, encaminhamento, propagação e recuperação de purge, invalidação por método entre nós, certificados do cluster. | `purge`, `engine`, `metrics` |
 | `internal/serve` | Listeners, TLS por arquivo e ACME, recarga, desligamento gracioso. | `config` |
-| `internal/admin` | API de purge, `/metrics`, `/healthz`. | `purge`, `cluster`, `metrics` |
+| `internal/admin` | API de purge, `/metrics`, `/healthz`. Recebe do cluster só a função que propaga. | `purge`, `guard`, `metrics` |
 | `internal/metrics` | Contadores, medidores e histogramas com saída em texto Prometheus. | nada |
 | `internal/config` | TOML para struct, com validação. | `BurntSushi/toml` |
 | `cmd/borda` | `run`, `check`, `purge`, `cluster`, `version`. | tudo |
@@ -151,17 +151,28 @@ Tudo em memória e limitado pelo número de buscas em curso. Com cluster, o nó 
 
 ## Vários nós
 
-- Lista estática de nós em `[cluster]`. Comunicação por mTLS num listener próprio. `borda cluster init` cria a CA e `borda cluster cert` emite o certificado de cada nó (`crypto/x509`).
+- Lista estática de nós em `[cluster]`. Comunicação por mTLS (TLS 1.3) num listener próprio. `borda cluster init` cria a CA e `borda cluster cert` emite o certificado de cada nó (`crypto/x509`). O nome do nó é o endereço em `self`, e tem de ser escrito igual em `peers` dos outros.
 - Dono da chave: hash rendezvous (HRW) sobre os nós vivos. Quando um nó cai, só as chaves dele mudam de dono.
-- Requisição encaminhada entra pelo listener do cluster e é sempre atendida ali, nunca reencaminhada. O dono monta a chave com o esquema de `Borda-Proto`, não com o do salto mTLS: o objeto `http` e o `https` da mesma URL continuam distintos em qualquer nó de entrada. Cabeçalhos `Borda-*` vindos do listener público são descartados.
-- Saúde: sonda `/healthz` a cada 1 s. Fora depois de 2 falhas ou de um erro de conexão no encaminhamento; de volta depois de 2 respostas boas e do purge sincronizado.
-- `routing = "none"` desliga o encaminhamento e mantém a propagação de purge. Serve para nós em regiões diferentes.
-- Purge: o nó que recebe aplica, registra no diário e envia a todos. Resposta `200` quando todos os vivos confirmaram; `202` com a lista de pendentes quando algum está fora.
-- Recuperação: cada nó guarda no diário todo purge que aplicou, de qualquer origem. Cada nó pede aos outros "o que vem depois da posição X do seu diário" a cada 5 s e antes de voltar a servir cache depois de subir. Diário do outro foi truncado ou recriado: purge total local.
-- Purge total local esvazia o `store` e marca as buscas em voo. Não gera registro no diário, então não se propaga aos outros nós.
-- Invalidação por método: `POST /cluster/invalidate` com as chaves, para todos os nós vivos, com limite de 2 s por nó, antes de responder ao cliente. Vai a todos, e não só ao dono, porque um nó que atendeu como reserva enquanto o dono estava fora pode ter cópia; isso também cobre `routing = "none"` sem caso especial. Envio que falha marca o nó como fora.
-- Nó que ficou fora perde invalidações por método, que não têm diário. Cada nó conta, por par, quantas deixou de entregar; par que já estava fora quando o processo subiu conta como incerto. A resposta de `/cluster/purges` leva esse número. Quem volta ou sobe faz purge total local se algum par respondeu incerto ou com número diferente do último que viu (zero para quem acabou de subir). Teto: nó que reinicia num cluster com escritas pode voltar com o cache frio. Saída: anel de invalidações com posição, como o diário.
+- Requisição encaminhada entra pelo listener do cluster e é sempre atendida ali, nunca reencaminhada. O dono monta a chave com o esquema de `Borda-Proto`, não com o do salto mTLS: o objeto `http` e o `https` da mesma URL continuam distintos em qualquer nó de entrada. Cabeçalhos `Borda-*` vindos do listener público são descartados. É o `Borda-Proto` que separa o salto das rotas `/cluster/*`: um site pode ter esses caminhos.
+- O nó de entrada atende sozinho quando o dono não responde, cai antes do primeiro byte ou devolve `421` (configurações diferentes durante uma recarga).
+- `routing = "none"` desliga o encaminhamento e mantém a propagação. Serve para nós em regiões diferentes.
+
+**Uma consulta só.** A cada 1 s, cada nó pede `GET /cluster/purges` a cada um dos outros. A mesma consulta serve de sonda, traz os purges que faltam e diz se invalidações se perderam:
+
+- Fora depois de 2 consultas sem resposta, ou na primeira conexão recusada. Quem esperava os cabeçalhos daquele nó é solto e atendido localmente. Volta a receber requisições depois de 2 respostas boas, já sincronizado.
+- Purge: o nó que recebe aplica, registra no diário e envia a todos. `200` quando todos confirmaram; `202` com a lista de pendentes quando algum está fora ou não confirmou. O diário guarda também os purges vindos dos outros, então o que um nó perdeu chega por qualquer um deles.
+- Quem ficou para trás lê o diário do outro a partir da última posição. Diário truncado ou recriado, ou mais de 1.000 purges de atraso (cada um custa um `fsync`): purge total local. No primeiro contato o diário é lido desde o começo, sem esvaziar nada.
+- Purge total local esvazia o `store` e marca as buscas em voo. Não gera registro no diário, então não se propaga.
 - Cada nó aplica o purge com o próprio carimbo. Não depende de relógio sincronizado.
+
+**Invalidação por método.** `POST /cluster/invalidate` com as chaves, para todos os nós vivos, com limite de 2 s por nó, antes de responder ao cliente. Vai a todos, e não só ao dono, porque um nó que atendeu como reserva pode ter cópia; isso também cobre `routing = "none"`. Envio que falha marca o nó como fora.
+
+- Quem não recebeu fica anotado como devedor em `<cache.dir>/cluster.json`, com `fsync`, antes de o cliente ter a resposta. Na consulta seguinte ele fica sabendo, faz purge total local e confirma; só a confirmação apaga a anotação. Vale depois de reinício dos dois lados.
+- Teto: basta uma escrita perdida para o nó voltar com o cache frio. Saída: anel de invalidações com posição, como o diário.
+
+**Subida.** Até sincronizar com cada nó, ou dá-lo por fora, o nó atende como falta: busca na origem e não lê o cache. Sincronizado quer dizer que não deve nada e que o outro já consegue enviar as próximas invalidações para cá. Com todos de pé leva de 1 a 2 s.
+
+Limite: um nó isolado que continua recebendo clientes serve o que tem até a rede voltar, e uma invalidação que falhou no envio leva até 1 s para ser corrigida.
 
 ## Decisões
 
@@ -179,7 +190,8 @@ Tudo em memória e limitado pelo número de buscas em curso. Com cluster, o nó 
 | Carimbo monotônico próprio | Relógio de parede | Um recuo do NTP deixaria objeto antigo valendo depois do purge. |
 | HRW com lista estática | Anel consistente, gossip (`memberlist`) | HRW cabe em 15 linhas e dispensa anel. Lista estática dispensa protocolo de membros. |
 | mTLS entre nós com CA gerada pelo binário | HMAC sobre HTTP, WireGuard obrigatório | HMAC só na requisição deixa a resposta adulterável, o que é envenenamento entre nós. |
-| Purge puxado periodicamente além de empurrado | Fila de reenvio | Um mecanismo só cobre nó fora, partição e reinício. |
+| Purge puxado periodicamente além de empurrado | Fila de reenvio | Um mecanismo só cobre nó fora, partição e reinício. A mesma consulta é a sonda de saúde. |
+| Devedor de invalidação gravado em disco, apagado por confirmação | Contador em memória e nó "incerto" | O contador esquecia a perda se o nó que atendeu a escrita também reiniciasse, e esvaziava caches à toa a cada reinício geral. |
 | Bloqueio de endereço em `Dialer.Control` | Resolver o nome e checar antes | `Control` vê o IP que será de fato conectado, depois do DNS. Fecha DNS rebinding. |
 | `acme/autocert` | CertMagic, lego | Cobre nó único com TLS-ALPN-01 e já é do ecossistema Go. Cluster fica com arquivo. |
 | TOML | JSON, YAML | Operador precisa de comentário. Uma dependência sem transitivas. |
@@ -224,7 +236,9 @@ Protótipo rodado no planejamento: com `Control` no `Dialer`, foram recusados `1
 | Disco cheio | Entrega sem armazenar, métrica `borda_store_errors_total` |
 | Gravação do `purge.log` falha | Purge responde `500`; a marca vale em memória até o reinício |
 | Queda de energia logo depois de um purge com `200` | O registro está no disco (`fsync`); o purge continua valendo |
-| Nó fora durante uma escrita (`POST` com 2xx) | Ao voltar, faz purge total local se algum par deixou de lhe entregar invalidação |
+| Nó fora durante uma escrita (`POST` com 2xx) | Ao voltar, faz purge total local antes de ler o cache |
+| `cluster.json` ilegível | O diário dos outros é lido desde o começo, e os outros esvaziam o cache |
+| Rede bloqueada num sentido só | O nó que ninguém alcança atende sem cache e não recebe requisições |
 | Objeto corrompido | Removido, vira falta |
 | `kill -9` | `tmp/` limpo e órfãos apagados na subida |
 | Nó dono fora | Atende localmente e o HRW redistribui |
@@ -272,7 +286,7 @@ key_file  = "/etc/borda/node.key"
 
 ## Métricas
 
-`borda_requests_total{site,cache}` (`hit`, `miss`, `stale`, `revalidated`, `bypass`, `collapsed`, `error`), `borda_request_duration_seconds`, `borda_origin_requests_total{site,code}`, `borda_origin_duration_seconds`, `borda_response_bytes_total{site}`, `borda_store_bytes`, `borda_store_objects`, `borda_store_evictions_total`, `borda_store_errors_total`, `borda_purges_total{kind}`, `borda_guard_rejected_total{reason}`, `borda_origin_blocked_total{site}`, `borda_peer_up{peer}`, `borda_peer_forward_total{peer,result}`.
+`borda_requests_total{site,cache}` (`hit`, `miss`, `stale`, `revalidated`, `bypass`, `collapsed`, `forwarded`, `error`), `borda_request_duration_seconds`, `borda_origin_requests_total{site,code}`, `borda_origin_duration_seconds`, `borda_response_bytes_total{site}`, `borda_store_bytes`, `borda_store_objects`, `borda_store_evictions_total`, `borda_store_errors_total`, `borda_purges_total{kind}`, `borda_guard_rejected_total{reason}`, `borda_origin_blocked_total{site}`, `borda_peer_up{peer}`, `borda_peer_forward_total{peer,result}`.
 
 Log de acesso em JSON por `log/slog` na saída padrão. Na passagem direta, o campo `bypass` traz o cabeçalho que a causou (`header:x-requested-with`).
 

@@ -285,3 +285,43 @@ Substitui as pendências da T1 sobre LRU e `admin_token_file`, a da T3 sobre pur
 | ~30 | 5.391 | 94 ms | reprovou no p99 |
 
 Falta a medida com a máquina livre, que a T9 faz. O gerador aceita `-clients`, `-duration`, `-rps` e `-p99`; os padrões são os do critério.
+
+## T7: vários nós (23/12/2026)
+
+Substitui a recusa de `[cluster]` da T1 e a resposta `{"applied":["local"]}` da T5 quando há cluster.
+
+### O que mudou em relação ao plano
+
+- **Uma consulta por segundo no lugar de duas** (sonda a `/healthz` a cada 1 s e purges a cada 5 s). `GET /cluster/purges` faz os dois papéis: menos código, e quem perdeu algo se corrige em 1 s, não em 5.
+- **Devedor gravado em disco, com confirmação.** O plano contava em memória as invalidações não entregues e tratava como incerto o par que estava fora na subida. Havia um furo: C fora, `POST` em A, A e C reiniciam juntos; A via C de pé, dizia "nada perdido" e C servia o antigo. E um reinício geral esvaziava caches sem motivo. `cluster.json` guarda, por nó, a posição lida do diário dele e se ele está em dia. `TestMissedInvalidationSurvivesRestart` cobre o furo.
+- `cluster.New` recebe o `engine` e o diretório do cache, e se liga ao `engine` sozinho. Uma interface com uma implementação só não ganharia nada.
+- `engine.SetRouter` recebe também `ready`. O esquema de `Borda-Proto` é aplicado no `cluster`, antes de `ServeLocal`; o `guard` e o `origin` não mudaram.
+- `serve.Run` recebe o `*http.Server` do cluster já configurado. `admin.New` recebe o nome do nó e a função que propaga.
+
+### Escolhas
+
+- Conexão recusada tira o nó da lista na hora. Resposta cortada não: pode ser a origem dele que caiu, e o cliente é atendido no nó de entrada.
+- Quando um nó é dado por fora, quem esperava os cabeçalhos dele é solto. Uma queda de energia não fecha a conexão TCP, e o cliente ficaria minutos parado.
+- Se o diário não gravar no nó que recebeu o purge, a resposta é `500`, mas o purge é propagado mesmo assim.
+- `borda_purges_total` conta os purges pedidos àquele nó, não os que chegaram por outro.
+- Certificados valem 10 anos e a troca pede restart. `init` e `cert` nunca sobrescrevem arquivo.
+- `[cluster]` não muda no `SIGHUP`.
+- Diário com registro ilegível ganha época nova. As posições mudavam de lugar, e um nó que lesse a partir da antiga pularia um purge.
+
+### Provas
+
+- `internal/cluster`: 25 rodadas seguidas com `-race`, sem falha. Treze defeitos plantados numa cópia (sem invalidar, sem confirmar, sem `mTLS`, lendo o cache antes da hora e outros); os testes acusaram doze de primeira, e o que escapou levou a corrigir `TestForwardKeepsRequest`.
+- `scripts/cluster-demo.sh` mata o dono com `kill -9` no meio de 200 requisições e confere também um purge feito com ele fora.
+
+### Limites
+
+- Nó isolado que continua recebendo clientes serve o que tem até a rede voltar. Um envio que falhou é corrigido na consulta seguinte, em até 1 s.
+- Dono de pé que não alcança a origem responde `502`; o nó de entrada não tenta por conta própria.
+- Tirar a seção `[cluster]` de um nó, atender escritas nele e depois colocá-la de volta não avisa os outros do que mudou no intervalo. Faça um `purge --all` ao religar.
+- Rede aberta num sentido só deixa o nó que ninguém alcança sem cache; os outros registram "nó não responde".
+- Resposta `1xx` da origem chega também a cliente HTTP/1.0 quando a requisição foi encaminhada.
+
+### Não testado
+
+- Nós em máquinas ou redes diferentes, Linux, IPv6 entre nós, queda de energia e partição reais (a partição foi simulada marcando o nó como fora).
+- Desempenho com encaminhamento.
