@@ -1,20 +1,20 @@
 // Package store guarda objetos em disco: <dir>/objects/ab/<sha256 da variante>.meta e .body.
-// O objeto existe quando o .meta existe. Não há fsync: cache é descartável.
+// O objeto existe quando o .meta existe. Não há fsync: cache é descartável. max_size vale para corpos, metadados e
+// escritas em andamento; cheio, sai o objeto usado há mais tempo.
 package store
 
 import (
+	"container/list"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
 	"maps"
 	"net/http"
 	"os"
 	"slices"
-	"strings"
 	"sync"
 	"time"
 )
@@ -45,15 +45,26 @@ const (
 	maxUnused       = 10_000
 )
 
-// ponytail: sem expulsão. Cheio, para de gravar até a T5 trazer o LRU.
+// ponytail: um mutex para tudo. Se a disputa aparecer no perfil, dividir o índice por variante.
 type Store struct {
+	// OnEvict, se definido, é chamado a cada objeto expulso, com a trava do store. Defina antes de usar.
+	OnEvict func()
+
 	mutex    sync.Mutex
 	root     *os.Root
 	maxBytes int64
-	bytes    int64
-	inflight int64
-	objects  map[string]Meta
+	bytes    int64 // corpos publicados
+	used     int64 // corpos e .meta publicados
+	inflight int64 // reservado por escritas em andamento
+	objects  map[string]*object
+	recency  *list.List // variantes, a usada por último na frente
 	urls     map[string]*url
+}
+
+type object struct {
+	meta       Meta
+	headerSize int64 // do .meta
+	recency    *list.Element
 }
 
 // url guarda o que vale para todas as variantes de uma chave primária.
@@ -73,7 +84,7 @@ func Open(dir string, maxBytes int64) (*Store, error) {
 		return nil, fmt.Errorf("abrir diretório do cache: %w", err)
 	}
 
-	s := &Store{root: root, maxBytes: maxBytes, objects: map[string]Meta{}, urls: map[string]*url{}}
+	s := &Store{root: root, maxBytes: maxBytes, objects: map[string]*object{}, recency: list.New(), urls: map[string]*url{}}
 
 	for _, sub := range []string{"objects", "tmp"} {
 		if err := root.MkdirAll(sub, 0o700); err != nil {
@@ -106,18 +117,21 @@ func (s *Store) Get(variant string) (Meta, *os.File, bool) {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 
-	meta, ok := s.objects[variant]
+	found, ok := s.objects[variant]
 
 	if !ok {
 		return Meta{}, nil, false
 	}
 
+	meta := found.meta
 	file, err := s.root.Open(objectName(variant) + ".body")
 
 	if err == nil {
 		info, statErr := file.Stat()
 
 		if statErr == nil && info.Size() == meta.Size {
+			s.recency.MoveToFront(found.recency)
+
 			return meta, file, true
 		}
 
@@ -136,6 +150,18 @@ func (s *Store) Stats() (objects int, bytes int64) {
 	return len(s.objects), s.bytes
 }
 
+// MaxStamp é o maior carimbo guardado, para o relógio de purge partir dele depois de um reinício.
+func (s *Store) MaxStamp() (stamp uint64) {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+
+	for _, stored := range s.objects {
+		stamp = max(stamp, stored.meta.Stamp)
+	}
+
+	return stamp
+}
+
 // UpdateMeta troca só os metadados, depois de um 304. O m.ID diz de qual corpo eles são: se outro já ocupou a variante,
 // nada muda e a resposta é ErrReplaced.
 func (s *Store) UpdateMeta(variant string, m Meta) error {
@@ -148,9 +174,23 @@ func (s *Store) UpdateMeta(variant string, m Meta) error {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 
+	if current, ok := s.objects[variant]; !ok || current.meta.ID != m.ID {
+		return ErrReplaced
+	}
+
+	// O .meta novo convive com o antigo até o rename.
+	size := int64(len(encoded))
+
+	if err := s.reserve(size); err != nil {
+		return err
+	}
+
+	defer func() { s.inflight -= size }()
+
+	// A própria expulsão pode ter levado este objeto.
 	current, ok := s.objects[variant]
 
-	if !ok || current.ID != m.ID {
+	if !ok {
 		return ErrReplaced
 	}
 
@@ -168,7 +208,8 @@ func (s *Store) UpdateMeta(variant string, m Meta) error {
 		return fmt.Errorf("publicar metadados: %w", err)
 	}
 
-	s.objects[variant] = m
+	s.used += size - current.headerSize
+	current.meta, current.headerSize = m, size
 	s.learn(m.Primary, m.VaryNames)
 
 	return nil
@@ -210,9 +251,10 @@ func (s *Store) Clear() {
 	}
 }
 
-func (s *Store) index(m Meta) {
-	s.objects[m.Variant] = m
+func (s *Store) index(m Meta, headerSize int64) {
+	s.objects[m.Variant] = &object{meta: m, headerSize: headerSize, recency: s.recency.PushFront(m.Variant)}
 	s.bytes += m.Size
+	s.used += m.Size + headerSize
 
 	entry := s.learn(m.Primary, m.VaryNames)
 	entry.variants = append(entry.variants, m.Variant)
@@ -250,7 +292,7 @@ func (s *Store) forgetUnused() {
 }
 
 func (s *Store) forget(variant string) {
-	meta, ok := s.objects[variant]
+	found, ok := s.objects[variant]
 
 	if !ok {
 		return
@@ -259,63 +301,16 @@ func (s *Store) forget(variant string) {
 	s.root.Remove(objectName(variant) + ".meta")
 	s.root.Remove(objectName(variant) + ".body")
 	delete(s.objects, variant)
-	s.bytes -= meta.Size
+	s.recency.Remove(found.recency)
+	s.bytes -= found.meta.Size
+	s.used -= found.meta.Size + found.headerSize
 
-	entry := s.urls[meta.Primary]
+	entry := s.urls[found.meta.Primary]
 	entry.variants = slices.DeleteFunc(entry.variants, func(kept string) bool { return kept == variant })
 
 	if len(entry.variants) == 0 {
-		delete(s.urls, meta.Primary)
+		delete(s.urls, found.meta.Primary)
 	}
-}
-
-// ponytail: apaga só os temporários que são dele e reconstrói o índice. A T5 acrescenta a limpeza de .body órfão.
-func (s *Store) load() error {
-	temporary, err := fs.ReadDir(s.root.FS(), "tmp")
-
-	if err != nil {
-		return err
-	}
-
-	for _, entry := range temporary {
-		if strings.HasPrefix(entry.Name(), temporaryPrefix) {
-			s.root.Remove("tmp/" + entry.Name())
-		}
-	}
-
-	found, err := fs.Glob(s.root.FS(), "objects/*/*.meta")
-
-	if err != nil {
-		return err
-	}
-
-	for _, name := range found {
-		encoded, err := s.root.ReadFile(name)
-
-		if err != nil {
-			return err
-		}
-
-		var meta Meta
-
-		if json.Unmarshal(encoded, &meta) != nil || objectName(meta.Variant)+".meta" != name {
-			s.root.Remove(name)
-
-			continue
-		}
-
-		info, err := s.root.Stat(objectName(meta.Variant) + ".body")
-
-		if err != nil || info.Size() != meta.Size {
-			s.root.Remove(name)
-
-			continue
-		}
-
-		s.index(meta)
-	}
-
-	return nil
 }
 
 func objectName(variant string) string {

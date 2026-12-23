@@ -99,31 +99,6 @@ func TestStoreBeginCommitGet(t *testing.T) {
 	}
 }
 
-func TestStoreNeverPassesMaxSize(t *testing.T) {
-	s, err := Open(t.TempDir(), 10)
-
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if err := put(t, s, "a", "123456"); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := put(t, s, "b", "123456"); err == nil {
-		t.Error("stored past the limit")
-	}
-
-	// Regravar o mesmo objeto depois de um Abort não pode contar o espaço duas vezes.
-	if err := put(t, s, "a", "1234"); err != nil {
-		t.Fatal(err)
-	}
-
-	if objects, bytes := s.Stats(); objects != 1 || bytes != 4 {
-		t.Errorf("stats = %d %d", objects, bytes)
-	}
-}
-
 func TestStoreReopen(t *testing.T) {
 	dir := t.TempDir()
 	s, _ := Open(dir, 1000)
@@ -160,7 +135,7 @@ func TestStoreReopen(t *testing.T) {
 }
 
 func TestVariantCap(t *testing.T) {
-	s, _ := Open(t.TempDir(), 1000)
+	s, _ := Open(t.TempDir(), 1<<20)
 
 	for i := range maxVariants + 1 {
 		if err := put(t, s, fmt.Sprint(i), "x"); err != nil {

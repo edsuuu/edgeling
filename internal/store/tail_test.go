@@ -161,8 +161,9 @@ func TestReaderFinishesAfterPublish(t *testing.T) {
 func TestRelayDeliversToEveryReader(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		dir := t.TempDir()
-		s, _ := Open(dir, 6)
+		s, _ := Open(dir, 1000)
 		writer := begin(t, s, Meta{Primary: "p", Variant: "v"})
+		s.maxBytes = writer.reserved + 6
 		bodies := []io.ReadCloser{open(t, writer), open(t, writer), open(t, writer)}
 		received := make([][]byte, len(bodies))
 

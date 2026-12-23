@@ -26,8 +26,11 @@ type Writer struct {
 	file      *os.File
 	name      string
 	expected  int64
-	reserved  int64
 	discarded atomic.Bool
+
+	// Protegido por store.mutex: o que está separado para o corpo e o .meta. headerSize é a estimativa do .meta.
+	reserved   int64
+	headerSize int64
 
 	mutex   sync.Mutex
 	changed *sync.Cond
@@ -47,39 +50,75 @@ type reader struct {
 	closed bool
 }
 
-// Begin usa m.Size como o tamanho anunciado pela origem; zero quando ela não anunciou.
+// Begin usa m.Size como o tamanho anunciado pela origem; zero quando ela não anunciou. Com tamanho, o espaço é
+// separado já aqui.
 func (s *Store) Begin(m Meta) (*Writer, error) {
 	m.ID = rand.Text()
+	encoded, err := json.Marshal(m)
+
+	if err != nil {
+		return nil, fmt.Errorf("codificar metadados: %w", err)
+	}
+
+	// Folga para o tamanho final ter mais dígitos que o anunciado.
+	headerSize := int64(len(encoded)) + 20
+	reserved := headerSize + m.Size
+
+	s.mutex.Lock()
+	err = s.reserve(reserved)
+	s.mutex.Unlock()
+
+	if err != nil {
+		return nil, err
+	}
+
 	name := "tmp/" + temporaryPrefix + m.ID
 	file, err := s.root.OpenFile(name+".body", os.O_CREATE|os.O_EXCL|os.O_RDWR, 0o600)
 
 	if err != nil {
+		s.mutex.Lock()
+		s.inflight -= reserved
+		s.mutex.Unlock()
+
 		return nil, fmt.Errorf("criar arquivo temporário: %w", err)
 	}
 
-	w := &Writer{store: s, meta: m, file: file, name: name, expected: m.Size}
+	w := &Writer{store: s, meta: m, file: file, name: name, expected: m.Size, reserved: reserved, headerSize: headerSize}
 	w.changed = sync.NewCond(&w.mutex)
 
 	return w, nil
+}
+
+// grow separa o que faltar para o escrito chegar a size bytes. Chame com a trava do store.
+func (w *Writer) grow(size int64) error {
+	missing := size - w.reserved
+
+	if missing <= 0 {
+		return nil
+	}
+
+	if err := w.store.reserve(missing); err != nil {
+		return err
+	}
+
+	w.reserved = size
+
+	return nil
 }
 
 // Write devolve quantos bytes ficaram no arquivo. Os bytes em escrita contam no limite, para o diretório não passar
 // de max_size. Em erro, o resto do corpo segue por Relay.
 func (w *Writer) Write(p []byte) (int, error) {
 	s := w.store
-	size := int64(len(p))
 
 	s.mutex.Lock()
-
-	if s.bytes+s.inflight+size > s.maxBytes {
-		s.mutex.Unlock()
-
-		return 0, ErrFull
-	}
-
-	s.inflight += size
-	w.reserved += size
+	// Só Write muda stored, então a leitura dispensa w.mutex.
+	err := w.grow(w.headerSize + w.stored + int64(len(p)))
 	s.mutex.Unlock()
+
+	if err != nil {
+		return 0, err
+	}
 
 	written, err := w.file.Write(p)
 
@@ -160,6 +199,15 @@ func (w *Writer) publish() error {
 	}
 
 	s := w.store
+	headerSize := int64(len(encoded))
+
+	s.mutex.Lock()
+	err = w.grow(headerSize + w.stored)
+	s.mutex.Unlock()
+
+	if err != nil {
+		return err
+	}
 
 	if err := s.root.WriteFile(w.name+".meta", encoded, 0o600); err != nil {
 		return fmt.Errorf("gravar metadados: %w", err)
@@ -170,6 +218,11 @@ func (w *Writer) publish() error {
 
 	// Conferido com a trava do store: quem descarta marca antes de apagar, então um dos dois sempre vê o outro.
 	if w.discarded.Load() {
+		return nil
+	}
+
+	// Uma busca que começou depois já publicou: o que ela trouxe é mais novo.
+	if current, ok := s.objects[w.meta.Variant]; ok && current.meta.Stamp > w.meta.Stamp {
 		return nil
 	}
 
@@ -184,11 +237,16 @@ func (w *Writer) publish() error {
 
 	for _, extension := range []string{".body", ".meta"} {
 		if err := s.root.Rename(w.name+extension, target+extension); err != nil {
+			s.root.Remove(target + ".body")
+
 			return fmt.Errorf("publicar objeto: %w", err)
 		}
 	}
 
-	s.index(w.meta)
+	// A reserva vira uso de uma vez, para os mesmos bytes não contarem duas.
+	s.inflight -= w.reserved
+	w.reserved = 0
+	s.index(w.meta, headerSize)
 
 	return nil
 }
