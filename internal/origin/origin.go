@@ -21,10 +21,15 @@ import (
 // ErrBlockedAddress é o erro de uma conexão recusada por apontar para a rede interna.
 var ErrBlockedAddress = errors.New("origin address blocked")
 
-// NewTransport não bloqueia nenhum endereço ainda: o bloqueio no Dialer.Control é da T4.
 func NewTransport(site config.Site) (http.RoundTripper, error) {
+	dialer := &net.Dialer{
+		Timeout:   10 * time.Second,
+		KeepAlive: 30 * time.Second,
+		Control:   dialControl(allowsPrivate(site)),
+	}
+
 	transport := &http.Transport{
-		DialContext:           (&net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
+		DialContext:           dialer.DialContext,
 		DisableCompression:    true,
 		ForceAttemptHTTP2:     true,
 		MaxIdleConnsPerHost:   32,
