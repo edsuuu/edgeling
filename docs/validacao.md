@@ -529,3 +529,22 @@ Feita em 23/12/2026 por quem fez a troca, e não por outra pessoa.
 - Contraste calculado no navegador para todo texto da página e do design system: o menor é 8,1 no escuro. No claro é 3,95, no número grande do acerto, em que o mínimo AA é 3. Nenhum texto ficou abaixo do mínimo.
 - O `Tab` percorre menu, botões e links com contorno de 2 px. Com movimento reduzido não há animação, e sem JavaScript a primeira dobra aparece inteira.
 - Não testado: Safari, Firefox, leitor de tela, a página no GitHub Pages e os workflows no GitHub.
+
+### Página em três navegadores
+
+Feita em 23/12/2026 por quem corrigiu a página, e não por outra pessoa. Comando: `cd qa && npm test`, com `@playwright/test` 1.66.1, no macOS arm64.
+
+| Navegador | Casos | Resultado |
+|---|---|---|
+| Chromium | 70 | 70 passaram |
+| Firefox | 70 | 70 passaram |
+| WebKit | 70 | 70 passaram |
+
+- São 48 casos por navegador para `site/index.html` e `docs/design/design-system.html`: 320, 375, 768, 1024, 1440 e 1920 px, tema escuro e claro, com e sem movimento reduzido. Os outros 22 cobrem primeira dobra, Repetir, vídeo, `Tab`, sem JavaScript e a prova da conferência.
+- Cada caso reprova rolagem lateral, texto cortado, sobreposto, coberto ou partido, alvo menor que 24 px, controle fora da tela, imagem quebrada, fonte que não carrega, erro no console, contraste abaixo de AA e movimento indevido.
+- Prova da conferência: 12 estragos aplicados à página aberta, e cada um precisa sair com o nome dele. Numa cópia da pasta com um parágrafo cortado e outro sobreposto, os 6 casos rodados reprovaram, dois por navegador.
+- A versão publicada antes desta correção reprovava: 5 px de rolagem lateral em 320 px, links do menu e "Lista completa de limites" com 18 px de altura, e o desenho da volta por cima do texto, que não podia ser selecionado. O WebKit mostrou também que a cor dos botões mudava com transição mesmo com movimento reduzido.
+- Prints de 320, 375, 768 e 1440 px olhados nos dois temas, em `docs/evidencias/design/`. O teste não tinha acusado o "0,8 ms" em duas linhas a 320 px nem os prints de terminal ilegíveis no celular. Os dois foram corrigidos.
+- `qa/capturar.mjs` rodado inteiro com as gravações existentes: os oito prints saíram idênticos aos da página, byte a byte. O vídeo publicado não mudou.
+- Com Verdana no lugar da fonte do sistema, para imitar as letras largas do Linux, os casos de 320 px passaram nos três navegadores.
+- Não testado: o job `site` no GitHub, em Linux; a página publicada com as correções; Safari do iPhone e Chrome do Android em aparelho; leitor de tela; a reprodução do vídeo até o fim nesta rodada.

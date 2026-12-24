@@ -384,3 +384,13 @@ Correções da revisão da T8:
 - Os quatro tempos foram medidos de novo: 129,7, 0,8, 128,9 e 127,7 ms. A máquina estava dividida com outros times, com carga média entre 16 e 25.
 - Continuam: preto neutro, verde-limão, Big Shoulders nos títulos e as seções abaixo da dobra.
 - No vídeo e nos prints, o verde dos títulos em negrito passou a ser o da página. O xterm usa `brightGreen` no negrito, e essa cor estava no padrão dele. O comando do `/metrics` perdeu o `http://`, para caber em uma linha.
+
+## Página em três navegadores (23/12/2026)
+
+- Pedido do dono: toda página testada no Playwright, em todas as larguras. O edgeling não tem painel web: o admin só responde texto e JSON. As telas são `site/index.html` e `docs/design/design-system.html`.
+- O teste lê os arquivos direto do disco, por uma rota do Playwright. Não há servidor nem porta para disputar. `SITE_URL=https://edsuuu.github.io/edgeling/ npm test` confere a página publicada.
+- `@playwright/test` 1.66.1 entrou no lugar do `playwright-core`, que vem junto dele. O teste é em TypeScript; o resto de `qa/` ficou como estava.
+- Exceções da conferência, com o motivo no código: link no meio de frase pode ter menos de 24 px (é a exceção da WCAG 2.5.8), e o atalho "Pular para o conteúdo" pode cobrir o topo enquanto tem o foco.
+- Em 320 x 568 a primeira dobra mostra o tempo do primeiro pedido, mas não o acerto. Para caber o 0,8 ms seria preciso tirar o texto ou os botões. De 375 px para cima, o acerto aparece.
+- Os prints de 100 colunas tinham letra de uns 4 px no celular. A versão de 44 colunas sai da mesma gravação, com as linhas dobradas nos espaços. O vídeo continua um só, e no celular ele pede tela cheia.
+- Opção de comando e nome de cabeçalho não quebram mais no hífen (`--prefix`, `no-store`).
