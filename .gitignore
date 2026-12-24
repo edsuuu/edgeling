@@ -6,6 +6,7 @@
 /cache/
 /certs/
 qa/node_modules/
+qa/.firefox/
 qa/tmp/
 __pycache__/
 .DS_Store

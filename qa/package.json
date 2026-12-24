@@ -1,10 +1,14 @@
 {
   "name": "edgeling-qa",
   "private": true,
-  "description": "Gravação da demo em vídeo, sem capturar a tela do computador, e o cliente HTTP que a suíte cache-tests usa",
+  "type": "module",
+  "description": "Teste da página em três navegadores, gravação da demo sem capturar a tela e o cliente HTTP da suíte cache-tests",
+  "scripts": {
+    "test": "playwright test"
+  },
   "dependencies": {
+    "@playwright/test": "1.66.1",
     "@xterm/xterm": "6.0.0",
-    "playwright-core": "1.66.1",
     "undici": "8.12.3"
   }
 }

@@ -24,6 +24,20 @@ jobs:
       - run: ./scripts/demo.sh
       - run: ./scripts/cluster-demo.sh
 
+  site:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: qa
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps
+      - run: npm test
+
   install-smoke:
     runs-on: ubuntu-latest
     steps:
