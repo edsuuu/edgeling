@@ -548,4 +548,5 @@ Feita em 23/12/2026 por quem corrigiu a página, e não por outra pessoa. Comand
 - `qa/capturar.mjs` rodado inteiro com as gravações existentes: os oito prints saíram idênticos aos da página, byte a byte. O vídeo publicado não mudou.
 - Com Verdana no lugar da fonte do sistema, para imitar as letras largas do Linux, os casos de 320 px passaram nos três navegadores.
 - O primeiro job `site` no Linux reprovou 3 de 210: a primeira dobra em 320 px, um por navegador. Com a DejaVu Sans, o defeito se repetiu no Mac com o mesmo número (577 px de 568). Corrigido, termina em 520 px, e os 27 casos de 320 px passaram.
-- Não testado: a página publicada com as correções; Safari do iPhone e Chrome do Android em aparelho; leitor de tela; a reprodução do vídeo até o fim nesta rodada.
+- No commit `001b529`, o job `site` passou no Linux com 210 casos. A página publicada passou nos 42 casos de 375 e 1440 px, 14 por navegador, e os arquivos no ar são iguais aos de `site/`.
+- Não testado: Safari do iPhone e Chrome do Android em aparelho; leitor de tela; a reprodução do vídeo até o fim nesta rodada.
