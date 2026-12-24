@@ -78,13 +78,13 @@
                             <strong>127,7 ms</strong>
                             <div>
                                 <h2>Com <code>X-Api-Key</code>: passa direto, sem guardar</h2>
-                                <code>Cache-Status: edgeling; fwd=bypass; detail="header:x-api-key"</code>
+                                <code>Cache-Status: edgeling; fwd=bypass; <span class="junto">detail="header:x-api-key"</span></code>
                             </div>
                         </div>
                     </li>
                 </ol>
                 <figcaption>
-                    <span>O comprimento de cada volta está na escala do tempo; em tela estreita, a do acerto para em 7 pixels para não sumir. Medido em uma máquina só, com uma origem de teste que espera 120 ms. Mediana de 21 pedidos pelo <code>curl</code>.</span>
+                    <span>O comprimento de cada volta está na escala do tempo; em tela estreita, a do acerto para em 7&nbsp;pixels para não sumir. Medido em uma máquina só, com uma origem de teste que espera 120&nbsp;ms. Mediana de 21 pedidos pelo <code>curl</code>.</span>
                     <button class="botao" type="button" id="repetir" hidden>Repetir</button>
                 </figcaption>
             </figure>
@@ -153,14 +153,14 @@ origin = "http://127.0.0.1:3000"</pre>
 kill -9 no nó 2, dono do objeto, no meio de 200 requisições, e mais 30 aos outros dois
 <b>5xx=0 depois da queda</b>
 purge no nó 1 com o nó 2 fora
-{"applied":["127.0.0.1:4153","127.0.0.1:4159"],"pending":["127.0.0.1:4156"]}
+{"applied":["127.0.0.1:4153",<wbr>"127.0.0.1:4159"],<wbr>"pending":["127.0.0.1:4156"]}
 o nó 2 voltou com o conteúdo novo
 purge no nó 2
-{"applied":["127.0.0.1:4156","127.0.0.1:4153","127.0.0.1:4159"]}
+{"applied":["127.0.0.1:4156",<wbr>"127.0.0.1:4153",<wbr>"127.0.0.1:4159"]}
 <b>purge visto em 3/3</b>
 POST no nó 3
 <b>POST invalidou em 3/3</b>
-{"applied":["127.0.0.1:4156","127.0.0.1:4153","127.0.0.1:4159"]}
+{"applied":["127.0.0.1:4156",<wbr>"127.0.0.1:4153",<wbr>"127.0.0.1:4159"]}
 kill -9 no nó 2, POST no nó 1, kill -9 no nó 1, e o nó 2 volta só com o nó 3 de pé
 <b>POST perdido pelo nó 2 chegou a ele pelo nó 3</b>
 OK</pre>
@@ -180,28 +180,48 @@ OK</pre>
                             <h3>Falta e acerto</h3>
                             <p>O mesmo produto, duas vezes. A segunda resposta sai do edgeling, com <code>Age</code>, e a origem registra uma busca.</p>
                         </div>
-                        <a href="assets/falta-acerto.png"><img src="assets/falta-acerto.png" width="1040" height="564" loading="lazy" alt="Terminal com dois curl do mesmo produto: o primeiro traz fwd=miss; stored, o segundo traz hit, e a origem registra uma única busca"></a>
+                        <a href="assets/falta-acerto.png">
+                            <picture>
+                                <source media="(max-width: 640px)" srcset="assets/falta-acerto-mobile.png" width="928" height="1378">
+                                <img src="assets/falta-acerto.png" width="1040" height="564" loading="lazy" alt="Terminal com dois curl do mesmo produto: o primeiro traz fwd=miss; stored, o segundo traz hit, e a origem registra uma única busca">
+                            </picture>
+                        </a>
                     </li>
                     <li>
                         <div>
                             <h3>Purge por tag</h3>
                             <p>O preço muda na origem. A cópia antiga segue valendo até o <code>edgeling purge --tag</code>.</p>
                         </div>
-                        <a href="assets/purge.png"><img src="assets/purge.png" width="1040" height="336" loading="lazy" alt="Terminal mostrando o preço antigo em cache, o purge pela tag produto-42 e o preço novo em seguida"></a>
+                        <a href="assets/purge.png">
+                            <picture>
+                                <source media="(max-width: 640px)" srcset="assets/purge-mobile.png" width="928" height="1188">
+                                <img src="assets/purge.png" width="1040" height="336" loading="lazy" alt="Terminal mostrando o preço antigo em cache, o purge pela tag produto-42 e o preço novo em seguida">
+                            </picture>
+                        </a>
                     </li>
                     <li>
                         <div>
                             <h3>Métricas</h3>
                             <p>Acertos, faltas, passagens diretas, buscas na origem e disco, em texto Prometheus.</p>
                         </div>
-                        <a href="assets/metricas.png"><img src="assets/metricas.png" width="1040" height="317" loading="lazy" alt="Terminal com a passagem direta por X-Api-Key e os contadores de /metrics"></a>
+                        <a href="assets/metricas.png">
+                            <picture>
+                                <source media="(max-width: 640px)" srcset="assets/metricas-mobile.png" width="928" height="1112">
+                                <img src="assets/metricas.png" width="1040" height="317" loading="lazy" alt="Terminal com a passagem direta por X-Api-Key e os contadores de /metrics">
+                            </picture>
+                        </a>
                     </li>
                     <li>
                         <div>
                             <h3>Um nó cai</h3>
                             <p>Três nós, uma busca na origem. O dono do objeto morre, os outros respondem 200, e um purge vale nos dois.</p>
                         </div>
-                        <a href="assets/cluster.png"><img src="assets/cluster.png" width="1040" height="469" loading="lazy" alt="Terminal com três nós: uma busca na origem, kill -9 no nó dono, respostas 200 nos outros dois e purge valendo em ambos"></a>
+                        <a href="assets/cluster.png">
+                            <picture>
+                                <source media="(max-width: 640px)" srcset="assets/cluster-mobile.png" width="928" height="1492">
+                                <img src="assets/cluster.png" width="1040" height="469" loading="lazy" alt="Terminal com três nós: uma busca na origem, kill -9 no nó dono, respostas 200 nos outros dois e purge valendo em ambos">
+                            </picture>
+                        </a>
                     </li>
                 </ol>
             </div>
@@ -218,7 +238,7 @@ OK</pre>
                     <li>Com <code>s-maxage</code>, o conteúdo vencido nunca é servido. Para <code>stale-while-revalidate</code>, use <code>max-age</code>.</li>
                     <li>Linux em produção. Windows não é suportado.</li>
                 </ul>
-                <p><a href="https://github.com/edsuuu/edgeling#limites-conhecidos">Lista completa de limites</a></p>
+                <p><a class="sozinho" href="https://github.com/edsuuu/edgeling#limites-conhecidos">Lista completa de limites</a></p>
             </div>
         </section>
     </main>

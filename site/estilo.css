@@ -74,19 +74,19 @@ h2 { font-size: clamp(40px, 5vw, 64px); }
 h3 { font-size: 16px; margin: 0 0 var(--s2); }
 p { margin: var(--s3) 0; max-width: 62ch; }
 code, pre { font-family: var(--dado); font-size: 14px; }
-code { overflow-wrap: anywhere; }
+code { white-space: nowrap; }
 
 .largura { max-width: 1240px; margin: 0 auto; padding: 0 var(--s4); }
 
 .pular { position: absolute; left: -999px; }
-.pular:focus { left: var(--s3); top: var(--s3); background: var(--fundo); padding: var(--s2); z-index: 1; }
+.pular:focus { left: var(--s2); top: var(--s2); background: var(--fundo); padding: var(--s2) var(--s3); z-index: 2; }
 
-.topo { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); padding-block: var(--s3); }
+.topo { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--s3); padding-block: var(--s3); }
 .marca { display: block; color: var(--texto); }
 .marca svg { display: block; fill: none; stroke: currentColor; stroke-width: 12; }
 .marca-acerto { stroke: var(--acerto); }
 .topo ul { display: flex; gap: var(--s4); list-style: none; margin: 0; padding: 0; }
-.topo ul a { color: var(--texto); }
+.topo ul a { display: block; padding-block: var(--s2); color: var(--texto); }
 
 .botao {
     display: inline-block;
@@ -153,12 +153,14 @@ pre b { font-weight: 700; color: var(--destaque); }
 .pedido:not(.acerto)::before, .guarda::after { content: ""; position: absolute; z-index: 1; left: var(--no); top: -3px; width: 9px; height: 9px; background: var(--acerto); }
 .guarda::after { top: auto; bottom: -3px; }
 
-.medida { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s4); min-width: 0; }
+/* Acima do traço da volta, para o texto poder ser selecionado. */
+.medida { position: relative; display: flex; align-items: center; gap: var(--s1) var(--s4); }
 .medida > div { min-width: 0; }
 .medida h2 { font: 600 15px/1.4 var(--corpo); }
 .medida h2 code { font-size: 14px; }
-.medida strong { font: 800 56px/1 var(--titulo); min-width: 4.1em; }
-.medida div > code { font-size: 13px; color: var(--texto-fraco); }
+.medida strong { flex: none; white-space: nowrap; font: 800 56px/1 var(--titulo); min-width: 4.1em; }
+.medida div > code { font-size: 13px; color: var(--texto-fraco); white-space: normal; overflow-wrap: anywhere; }
+.junto { white-space: nowrap; }
 
 .acerto { --traco: 4px; padding-block: 0 var(--s2); }
 /* Abaixo de 7px o traço fecha o vão e a volta vira uma barra. */
@@ -169,6 +171,7 @@ pre b { font-weight: 700; color: var(--destaque); }
 
 .percurso figcaption { margin-top: var(--s4); font-size: 13px; color: var(--texto-fraco); display: flex; flex-wrap: wrap; gap: var(--s3); justify-content: space-between; align-items: center; }
 .percurso figcaption span { max-width: 78ch; }
+.percurso figcaption code { font-size: inherit; }
 
 /* Com movimento, cada volta é desenhada na ordem dos pedidos: a ida, da esquerda para a direita, e depois o retorno.
    A duração segue o tempo medido, então o acerto aparece pronto. */
@@ -190,17 +193,27 @@ pre b { font-weight: 700; color: var(--destaque); }
 }
 
 @media (max-width: 640px) {
+    :root { --s6: 48px; }
+    .largura { padding-inline: var(--s3); }
+    h1 { font-size: min(18.6vw, 72px); }
+    pre { padding: 12px var(--s2); font-size: 13px; }
+    .abertura { padding-top: var(--s2); }
+    .chamada p { font-size: 16px; }
+    .acoes .botao { padding-inline: 12px; }
+    .topo { gap: var(--s2); padding-block: var(--s2); }
+    .topo ul { gap: 12px; }
+    .marca svg { width: 88px; height: 30px; }
     .pedido { padding-right: 40px; padding-left: 20px; }
-    .medida > div { flex-basis: 100%; }
-    .medida strong { font-size: 44px; }
-    .acerto strong { font-size: 104px; }
-    .topo ul { gap: var(--s3); }
-    .marca svg { width: 96px; height: 33px; }
+    .medida { display: block; }
+    .medida strong { display: block; font-size: 44px; }
+    .acerto strong { margin-bottom: 12px; font-size: min(28vw, 104px); }
+    .acerto .volta { inset-block: calc(min(28vw, 104px) * .46 - 14px) auto; height: 28px; }
 }
 
 /* Seções */
 
 section { padding-block: var(--s6); }
+section:not(.faixa) + section:not(.faixa) { padding-top: 0; }
 .faixa { background: var(--superficie); border-block: 1px solid var(--linha); }
 .faixa pre { background: var(--fundo); }
 
@@ -208,11 +221,13 @@ section { padding-block: var(--s6); }
 .passos li { counter-increment: passo; display: grid; grid-template-columns: 48px minmax(0, 1fr); }
 .passos li::before { content: counter(passo); font: 800 48px/1 var(--titulo); color: var(--destaque); }
 .passos p { margin-top: 0; }
+.passos pre + p { margin-top: var(--s3); }
 
 .diagnostico { width: 100%; border-collapse: collapse; margin-top: var(--s4); }
 .diagnostico th, .diagnostico td { text-align: left; vertical-align: top; padding: var(--s3) var(--s3) var(--s3) 0; border-bottom: 1px solid var(--linha); }
 .diagnostico thead th { font-size: 13px; color: var(--texto-fraco); font-weight: 600; }
 .diagnostico td:first-child { width: 36%; font-weight: 700; }
+.diagnostico td:first-child code { white-space: normal; }
 
 @media (max-width: 640px) {
     .diagnostico thead { position: absolute; left: -999px; }
@@ -229,6 +244,14 @@ section { padding-block: var(--s6); }
 
 .limites { columns: 2 300px; column-gap: var(--s5); padding-left: 20px; }
 .limites li { break-inside: avoid; margin-bottom: var(--s3); }
+.sozinho { display: inline-block; padding-block: var(--s1); }
+
+@media (max-width: 640px) {
+    .passos li { display: block; position: relative; }
+    .passos li::before { position: absolute; font-size: 32px; }
+    .passos p:first-child { padding-left: 28px; min-height: 32px; }
+    .lado { gap: var(--s2); }
+}
 
 /* Gravação e prints do terminal. O fundo é o do terminal gravado, nos dois temas. */
 

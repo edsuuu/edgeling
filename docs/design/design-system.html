@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="../../site/estilo.css">
     <style>
         .lista { display: flex; flex-wrap: wrap; align-items: end; gap: var(--s4); list-style: none; margin: var(--s4) 0; padding: 0; }
+        .cores li { width: 112px; }
         .cores span { display: block; width: 104px; height: 64px; margin-bottom: var(--s2); border: 1px solid var(--linha); border-radius: var(--raio); }
         .assinatura svg { width: min(100%, 560px); height: auto; margin-top: var(--s4); }
     </style>
@@ -63,15 +64,15 @@
         <ol>
             <li class="pedido guarda" style="--ms:129.7; --depois:0">
                 <div class="volta" aria-hidden="true"></div>
-                <div class="medida"><strong>129,7 ms</strong><div><h2>Falta, com cópia guardada</h2><code>class="pedido guarda" style="--ms:129.7; --depois:0"</code></div></div>
+                <div class="medida"><strong>129,7 ms</strong><div><h2>Falta, com cópia guardada</h2><code>class="pedido guarda" <span class="junto">style="--ms:129.7;</span> <span class="junto">--depois:0"</span></code></div></div>
             </li>
             <li class="pedido acerto" style="--ms:.8; --depois:129.7">
                 <div class="volta" aria-hidden="true"></div>
-                <div class="medida"><strong>0,8 ms</strong><div><h2>Acerto</h2><code>class="pedido acerto" style="--ms:.8; --depois:129.7"</code></div></div>
+                <div class="medida"><strong>0,8 ms</strong><div><h2>Acerto</h2><code>class="pedido acerto" <span class="junto">style="--ms:.8;</span> <span class="junto">--depois:129.7"</span></code></div></div>
             </li>
             <li class="pedido direto" style="--ms:127.7; --depois:130.5">
                 <div class="volta" aria-hidden="true"></div>
-                <div class="medida"><strong>127,7 ms</strong><div><h2>Passagem direta</h2><code>class="pedido direto" style="--ms:127.7; --depois:130.5"</code></div></div>
+                <div class="medida"><strong>127,7 ms</strong><div><h2>Passagem direta</h2><code>class="pedido direto" <span class="junto">style="--ms:127.7;</span> <span class="junto">--depois:130.5"</span></code></div></div>
             </li>
         </ol>
         </div>
