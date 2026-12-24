@@ -394,3 +394,4 @@ Correções da revisão da T8:
 - Em 320 x 568 a primeira dobra mostra o tempo do primeiro pedido, mas não o acerto. Para caber o 0,8 ms seria preciso tirar o texto ou os botões. De 375 px para cima, o acerto aparece.
 - Os prints de 100 colunas tinham letra de uns 4 px no celular. A versão de 44 colunas sai da mesma gravação, com as linhas dobradas nos espaços. O vídeo continua um só, e no celular ele pede tela cheia.
 - Opção de comando e nome de cabeçalho não quebram mais no hífen (`--prefix`, `no-store`).
+- O primeiro CI em Linux reprovou a primeira dobra em 320 px: com a DejaVu Sans, mais larga, o menu e um botão ganhavam uma linha, e o primeiro tempo terminava em 577 px de 568. Abaixo de 360 px, o menu passou a 14 px e os botões a 13 px; com a mesma fonte, termina em 520 px.

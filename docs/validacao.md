@@ -547,4 +547,5 @@ Feita em 23/12/2026 por quem corrigiu a página, e não por outra pessoa. Comand
 - Prints de 320, 375, 768 e 1440 px olhados nos dois temas, em `docs/evidencias/design/`. O teste não tinha acusado o "0,8 ms" em duas linhas a 320 px nem os prints de terminal ilegíveis no celular. Os dois foram corrigidos.
 - `qa/capturar.mjs` rodado inteiro com as gravações existentes: os oito prints saíram idênticos aos da página, byte a byte. O vídeo publicado não mudou.
 - Com Verdana no lugar da fonte do sistema, para imitar as letras largas do Linux, os casos de 320 px passaram nos três navegadores.
-- Não testado: o job `site` no GitHub, em Linux; a página publicada com as correções; Safari do iPhone e Chrome do Android em aparelho; leitor de tela; a reprodução do vídeo até o fim nesta rodada.
+- O primeiro job `site` no Linux reprovou 3 de 210: a primeira dobra em 320 px, um por navegador. Com a DejaVu Sans, o defeito se repetiu no Mac com o mesmo número (577 px de 568). Corrigido, termina em 520 px, e os 27 casos de 320 px passaram.
+- Não testado: a página publicada com as correções; Safari do iPhone e Chrome do Android em aparelho; leitor de tela; a reprodução do vídeo até o fim nesta rodada.

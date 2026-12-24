@@ -214,6 +214,12 @@ pre b { font-weight: 700; color: var(--destaque); }
     .acerto .volta { inset-block: calc(min(28vw, 104px) * .46 - 14px) auto; height: 28px; }
 }
 
+/* Em 320 px, com a fonte larga do Linux, o menu e o botão quebravam linha e tiravam o primeiro tempo da dobra. */
+@media (max-width: 359px) {
+    .topo ul { font-size: 14px; }
+    .acoes .botao { font-size: 13px; }
+}
+
 /* Seções */
 
 section { padding-block: var(--s6); }
