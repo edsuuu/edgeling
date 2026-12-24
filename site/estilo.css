@@ -29,6 +29,10 @@
     --lentidao: 12;
 }
 
+@media (prefers-reduced-motion: reduce) {
+    :root { --rapido: 0ms; }
+}
+
 @media (prefers-color-scheme: light) {
     :root:not([data-theme="dark"]) {
         color-scheme: light;
