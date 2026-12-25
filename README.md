@@ -4,6 +4,10 @@ Cache HTTP na frente do seu site, no seu servidor. Um binário Go, sem banco e s
 
 [Página do projeto](https://edsuuu.github.io/edgeling/) · [English version](README.en.md) · [Todas as opções](docs/configuracao.md) · [Limites conhecidos](#limites-conhecidos)
 
+![Quatro pedidos desenhados como voltas na escala do tempo: 129,7 ms na falta, 0,8 ms no acerto, 128,9 ms depois do purge e 127,7 ms na passagem direta](docs/evidencias/design/dark-1440-dobra.png)
+
+Tempos medidos em uma máquina só, com uma origem de teste que espera 120 ms. Mediana de 21 pedidos pelo `curl`.
+
 O edgeling só guarda o que a origem manda guardar (`s-maxage`, `max-age` ou `Expires`). O resto passa direto. Requisição com cabeçalho que ele não conhece (uma chave de API, `X-Requested-With`) chega à origem com ele e não é respondida com o cache de outra pessoa.
 
 ## Instalação em 5 passos

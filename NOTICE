@@ -12,6 +12,6 @@ Componentes de terceiros compilados no binário, cada um com a própria licença
 
 Na página (site/):
 
-- Big Shoulders, fonte dos títulos, SIL Open Font License 1.1
-  (site/assets/OFL-big-shoulders.txt), obtida do pacote npm
-  @fontsource/big-shoulders-display 5.3.1.
+- Oxanium, fonte dos títulos e dos tempos, SIL Open Font License 1.1
+  (site/assets/OFL-oxanium.txt), WOFF2 variável do Google Fonts (v21, latin,
+  pesos 600 a 800).

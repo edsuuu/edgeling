@@ -1,62 +1,46 @@
 /* edgeling: tokens, componentes e a página. A demo dos componentes fica em docs/design/design-system.html. */
 
 @font-face {
-    font-family: "Big Shoulders";
-    src: url("assets/big-shoulders-display-latin-800-normal.woff2") format("woff2");
-    font-weight: 800;
+    font-family: "Oxanium";
+    src: url("assets/oxanium-latin-600-800.woff2") format("woff2");
+    font-weight: 600 800;
     font-display: swap;
 }
 
 :root {
     color-scheme: dark;
     --fundo: #0a0a0a;
-    --superficie: #131313;
-    --linha: #2e2e2e;
     --texto: #f2f2ef;
-    --texto-fraco: #a6a6a1;
-    --destaque: #c6f432;        /* texto e links */
-    --acerto: #c6f432;          /* o nó e a volta do acerto */
-    --longe: #8a8a85;           /* a volta de quem foi à origem */
-    --cheio: #c6f432;           /* fundo de botão */
-    --no-cheio: #0a0a0a;
-    --titulo: "Big Shoulders", "Arial Narrow", sans-serif;
+    --texto-suave: #a6a6a1;     /* também o trilho de quem foi à origem e a borda de botão */
+    --destaque: #c6f432;        /* o nó, o acerto, link e ação principal */
+    --sobre-destaque: #0a0a0a;
+    --linha: #2e2e2e;           /* só divisória */
+    --titulo: "Oxanium", system-ui, sans-serif;
     --corpo: system-ui, sans-serif;
     --dado: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-    --s1: 4px; --s2: 8px; --s3: 16px; --s4: 24px; --s5: 40px; --s6: 72px;
-    --raio: 4px;
+    --s1: 4px; --s2: 8px; --s3: 16px; --s4: 24px; --s5: 40px; --s6: 88px;
+    --margem: 32px;
+    --raio: 2px;
+    --trilho: 3px;
     --rapido: 120ms;
-    /* quantas vezes o desenho é mais lento que o tempo medido */
-    --lentidao: 12;
+}
+
+:root[data-theme="light"] {
+    color-scheme: light;
+    --fundo: #fafaf8;
+    --texto: #121212;
+    --texto-suave: #52524d;
+    --destaque: #3d5c00;
+    --sobre-destaque: #ffffff;
+    --linha: #d2d2ca;
 }
 
 @media (prefers-reduced-motion: reduce) {
     :root { --rapido: 0ms; }
 }
 
-@media (prefers-color-scheme: light) {
-    :root:not([data-theme="dark"]) {
-        color-scheme: light;
-        --fundo: #fafaf8;
-        --superficie: #efefea;
-        --linha: #d2d2ca;
-        --texto: #121212;
-        --texto-fraco: #52524d;
-        --destaque: #3d5c00;
-        --acerto: #5c8a00;
-        --longe: #6f6f69;
-    }
-}
-
-:root[data-theme="light"] {
-    color-scheme: light;
-    --fundo: #fafaf8;
-    --superficie: #efefea;
-    --linha: #d2d2ca;
-    --texto: #121212;
-    --texto-fraco: #52524d;
-    --destaque: #3d5c00;
-    --acerto: #5c8a00;
-    --longe: #6f6f69;
+@media (max-width: 640px) {
+    :root { --s6: 56px; --margem: 16px; }
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -70,209 +54,249 @@ body {
 
 a { color: var(--destaque); text-underline-offset: 3px; }
 a:hover { text-decoration-thickness: 2px; }
-:focus-visible { outline: 2px solid var(--destaque); outline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--destaque); outline-offset: 2px; }
 
-h1, h2 { font-family: var(--titulo); font-weight: 800; line-height: .95; margin: 0; text-wrap: balance; }
-h1 { font-size: clamp(64px, calc((100vw - 48px) / 9.25), 128px); }
-h2 { font-size: clamp(40px, 5vw, 64px); }
+h1, h2 { font-family: var(--titulo); font-weight: 600; margin: 0; text-wrap: balance; }
+h1 { font-size: 20px; line-height: 1.2; }
+h2 { font-size: clamp(26px, 2.4vw, 36px); line-height: 1.15; }
 h3 { font-size: 16px; margin: 0 0 var(--s2); }
 p { margin: var(--s3) 0; max-width: 62ch; }
 code, pre { font-family: var(--dado); font-size: 14px; }
 code { white-space: nowrap; }
 
-.largura { max-width: 1240px; margin: 0 auto; padding: 0 var(--s4); }
-
 .pular { position: absolute; left: -999px; }
 .pular:focus { left: var(--s2); top: var(--s2); background: var(--fundo); padding: var(--s2) var(--s3); z-index: 2; }
 
-.topo { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--s3); padding-block: var(--s3); }
-.marca { display: block; color: var(--texto); }
+/* Topo: a marca, o título na mesma linha e três links. */
+
+.topo { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0 var(--s4); min-height: 64px; padding: var(--s2) var(--margem); }
+.marca { display: flex; align-items: center; min-height: 44px; color: var(--texto); }
 .marca svg { display: block; fill: none; stroke: currentColor; stroke-width: 12; }
-.marca-acerto { stroke: var(--acerto); }
+.marca-acerto { stroke: var(--destaque); }
 .topo ul { display: flex; gap: var(--s4); list-style: none; margin: 0; padding: 0; }
-.topo ul a { display: block; padding-block: var(--s2); color: var(--texto); }
+.topo ul a { display: block; padding-block: 10px; color: var(--texto); font: 14px/24px var(--dado); }
+
+@media (max-width: 640px) {
+    .topo { grid-template-columns: 1fr auto; padding-bottom: 0; }
+    .topo h1 { grid-area: 2 / 1 / 3 / 3; }
+    .topo ul { gap: 14px; }
+    .marca svg { width: 88px; height: 30px; }
+}
+
+@media (max-width: 359px) {
+    .topo { column-gap: var(--s2); }
+    .topo ul { gap: var(--s2); }
+    .topo ul a { font-size: 13px; }
+    .marca svg { width: 72px; height: 25px; }
+}
+
+/* Botões */
 
 .botao {
     display: inline-block;
-    border: 1px solid var(--linha);
+    min-height: 44px;
+    border: 1px solid var(--texto-suave);
     border-radius: var(--raio);
     background: transparent;
     color: var(--texto);
-    font: 600 14px/1 var(--corpo);
-    padding: 12px var(--s3);
+    font: 600 14px/20px var(--corpo);
+    padding: 11px var(--s3);
     cursor: pointer;
     text-decoration: none;
-    transition: border-color var(--rapido), background-color var(--rapido);
+    transition: border-color var(--rapido), background-color var(--rapido), color var(--rapido);
 }
-.botao:hover { border-color: var(--texto); }
-.botao:active { background: var(--superficie); }
+.botao-cheio { background: var(--destaque); border-color: var(--destaque); color: var(--sobre-destaque); }
+.botao:not(:disabled):hover { border-color: var(--texto); }
+.botao:not(:disabled):active { background: var(--texto); border-color: var(--texto); color: var(--fundo); }
 .botao:disabled { opacity: .5; cursor: default; }
-.botao-cheio { background: var(--cheio); border-color: var(--cheio); color: var(--no-cheio); }
-.botao-cheio:hover { border-color: var(--texto); }
-.botao-cheio:active { background: var(--cheio); filter: brightness(.88); }
 .botao[hidden] { display: none; }
+.acoes { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s2); margin: 0; }
+
+/* Comando, arquivo ou cabeçalho. O botão de copiar só aparece com JavaScript. */
 
 pre {
-    background: var(--superficie);
     border: 1px solid var(--linha);
     border-radius: var(--raio);
-    padding: var(--s3);
-    margin: var(--s2) 0;
+    padding: 12px var(--s3);
+    margin: 0;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     line-height: 1.6;
 }
 pre b { font-weight: 700; color: var(--destaque); }
 
-/* Primeira dobra */
-
-.abertura { padding-block: var(--s3) var(--s6); }
-.chamada { display: grid; gap: var(--s3); margin-top: var(--s3); }
-.chamada p { margin: 0; font-size: 18px; color: var(--texto-fraco); }
-.acoes { display: flex; flex-wrap: wrap; gap: var(--s2); }
-
-@media (min-width: 900px) {
-    .chamada { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+@media (max-width: 640px) {
+    pre { padding: 12px; font-size: 13px; }
 }
 
-/* O percurso: cada pedido é uma volta que sai do cliente, à esquerda, e retorna. O comprimento é o tempo medido,
-   na mesma escala para os quatro: a ida e a volta à origem ocupam a largura toda, e o nó fica a 0,8 ms do cliente. */
+.copiavel { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s2); }
+.copiavel pre { flex: 1 1 260px; min-width: 0; }
+.copiavel .botao { min-width: 6.5em; }
 
-.percurso { --total: 129.7; --no: calc(100% * .8 / var(--total)); --traco: 3px; margin: var(--s4) 0 0; }
-.percurso ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+/* O percurso: cada pedido é uma volta que sai do cliente, na borda esquerda da janela, e retorna. O comprimento é o
+   tempo medido, na mesma escala para os quatro. A linha do nó fica a 0,8 ms do cliente, e é nela que o acerto volta. */
 
-.escala { display: flex; gap: var(--s3); margin-bottom: var(--s2); font: 13px var(--dado); color: var(--texto-fraco); }
-.escala span:last-child { margin-left: auto; }
-.escala-no { color: var(--destaque); font-weight: 700; }
-.escala-no::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 6px; background: var(--acerto); }
+.abertura { display: flex; flex-direction: column; min-height: min(100svh - 64px, 1080px); }
+.percurso { --total: 129.7; --no: max(9px, 100% * .8 / var(--total)); flex: 1; display: flex; flex-direction: column; margin-right: var(--margem); }
+.percurso ol { position: relative; flex: 1; display: grid; grid-template-rows: 1fr auto 1fr 1fr; gap: var(--s3); list-style: none; margin: 0; padding: 0; }
+.percurso ol::before { content: ""; position: absolute; inset-block: -32px 0; left: calc(var(--no) - 2px); width: 2px; background: var(--destaque); }
 
-.pedido { position: relative; padding: 12px 56px 12px 32px; }
-.volta { position: absolute; inset: 0 auto 0 0; width: calc(100% * var(--ms) / var(--total)); }
-.volta::before, .volta::after { content: ""; position: absolute; inset: 0 0 50%; border: 0 solid var(--longe); }
-.volta::before { border-width: var(--traco) var(--traco) 0 0; border-top-right-radius: 999px; }
-.volta::after { inset: 50% 0 0; border-width: 0 var(--traco) var(--traco) 0; border-bottom-right-radius: 999px; }
-.direto .volta::before, .direto .volta::after { border-style: dashed; }
+.escala { display: flex; justify-content: space-between; padding: 0 0 12px calc(var(--no) + var(--s2)); font: 14px/20px var(--dado); color: var(--texto-suave); }
+.escala-no { color: var(--destaque); }
 
-/* O nó, no caminho de ida; embaixo, a cópia que ele guarda na volta. */
-.pedido:not(.acerto)::before, .guarda::after { content: ""; position: absolute; z-index: 1; left: var(--no); top: -3px; width: 9px; height: 9px; background: var(--acerto); }
-.guarda::after { top: auto; bottom: -3px; }
+/* A folga em cima, embaixo e à direita é a da curva: com letra larga, a linha cresce e o texto não encosta no trilho. */
+.pedido { position: relative; display: flex; align-items: center; min-height: 92px; padding: 14px 56px 14px var(--margem); }
+.volta {
+    --cor: var(--texto-suave);
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: calc(100% * var(--ms) / var(--total));
+    container-type: size;
+    border: var(--trilho) solid var(--cor);
+    border-left: 0;
+    border-radius: 0 999px 999px 0;
+}
+.direto .volta { border-style: dashed; }
+/* A origem caiu: a ida chega lá e não há retorno. */
+.erro .volta { border-bottom-color: transparent; border-right-color: transparent; border-radius: 0; }
 
-/* Acima do traço da volta, para o texto poder ser selecionado. */
-.medida { position: relative; display: flex; align-items: center; gap: var(--s1) var(--s4); }
+/* Acima do trilho, para o texto poder ser selecionado. */
+.medida { position: relative; display: flex; align-items: center; gap: var(--s1) var(--s4); min-width: 0; }
 .medida > div { min-width: 0; }
-.medida h2 { font: 600 15px/1.4 var(--corpo); }
-.medida h2 code { font-size: 14px; }
-.medida strong { flex: none; white-space: nowrap; font: 800 56px/1 var(--titulo); min-width: 4.1em; }
-.medida div > code { font-size: 13px; color: var(--texto-fraco); white-space: normal; overflow-wrap: anywhere; }
+.medida h2 { font: 600 clamp(16px, 1.15vw, 20px)/1.4 var(--corpo); }
+.medida h2 code { font-size: .94em; }
+.medida strong { flex: none; white-space: nowrap; font: 600 clamp(56px, 3.9vw, 76px)/1 var(--titulo); min-width: 4.9em; }
+.medida div > code { font-size: 14px; color: var(--texto-suave); white-space: normal; overflow-wrap: anywhere; }
 .junto { white-space: nowrap; }
 
-.acerto { --traco: 4px; padding-block: 0 var(--s2); }
-/* Abaixo de 7px o traço fecha o vão e a volta vira uma barra. */
-.acerto .volta { inset-block: calc(50% - 14px); min-width: 7px; }
-.acerto .volta::after { top: calc(50% - 1px); }
-.acerto .volta::before, .acerto .volta::after { border-color: var(--acerto); }
-.acerto strong { font-size: clamp(112px, 15.5vw, 216px); line-height: .92; min-width: 0; color: var(--acerto); }
+.acerto { padding-block: 0; }
+.acerto .volta { --cor: var(--destaque); --trilho: 5px; width: var(--no); }
+.acerto strong { min-width: 0; font-weight: 800; font-size: clamp(120px, 15.3vw, 300px); line-height: 1; color: var(--destaque); }
+.acerto .medida { gap: var(--s5); }
 
-.percurso figcaption { margin-top: var(--s4); font-size: 13px; color: var(--texto-fraco); display: flex; flex-wrap: wrap; gap: var(--s3); justify-content: space-between; align-items: center; }
-.percurso figcaption span { max-width: 78ch; }
-.percurso figcaption code { font-size: inherit; }
+/* O ponto anda pelo contorno da volta: começa no cliente e para antes do lado aberto, à esquerda. */
+.ponto {
+    --partida: 0%;
+    --chegada: calc(100% - 100cqh - var(--trilho));
+    position: absolute;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: var(--texto);
+    offset-path: inset(calc(var(--trilho) / 2) round 0 999px 999px 0);
+    offset-rotate: 0deg;
+    offset-distance: var(--chegada);
+}
+.acerto .ponto { background: var(--destaque); }
+.erro .ponto { offset-path: none; top: -9px; right: 0; background: var(--fundo); border: var(--trilho) solid var(--texto); }
 
-/* Com movimento, cada volta é desenhada na ordem dos pedidos: a ida, da esquerda para a direita, e depois o retorno.
-   A duração segue o tempo medido, então o acerto aparece pronto. */
+/* A classe "vivo" vem do JavaScript, que também traz o botão de pausar: sem ele, nada se mexe. O ponto leva 2 s até a
+   origem, na proporção do tempo medido; o acerto levaria 12 ms e ganha 120 ms, para dar para ver. */
 @media (prefers-reduced-motion: no-preference) {
-    .volta { --meia: calc(var(--ms) * var(--lentidao) * .5ms); --espera: calc(var(--depois) * var(--lentidao) * 1ms); }
-    .volta::before { animation: ida var(--meia) linear var(--espera) both; }
-    .volta::after { animation: retorno var(--meia) linear calc(var(--espera) + var(--meia)) both; }
-    .percurso.parado .volta::before, .percurso.parado .volta::after { animation: none; }
+    .vivo .pedido { --dura: calc(var(--ms) / 129.7 * 2000ms); }
+    .vivo .acerto { --dura: 120ms; }
+    .vivo .pedido:not(.erro) .ponto { animation: da-a-volta var(--dura) linear var(--sai) both; }
+    /* O tempo de quem foi à origem só acende quando o ponto volta. O do acerto está aceso desde o começo. */
+    .vivo .pedido:not(.erro, .acerto) strong { animation: chega 1ms linear calc(var(--sai) + var(--dura)) backwards; }
 }
 
-@keyframes ida {
-    from { clip-path: inset(0 100% 0 0); }
-    to { clip-path: inset(0); }
+@keyframes da-a-volta {
+    from { offset-distance: var(--partida); }
+    to { offset-distance: var(--chegada); }
 }
 
-@keyframes retorno {
-    from { clip-path: inset(0 0 0 100%); }
-    to { clip-path: inset(0); }
+@keyframes chega {
+    from { color: var(--texto-suave); }
 }
 
-@media (max-width: 640px) {
-    :root { --s6: 48px; }
-    .largura { padding-inline: var(--s3); }
-    h1 { font-size: min(18.6vw, 72px); }
-    pre { padding: 12px var(--s2); font-size: 13px; }
-    .abertura { padding-top: var(--s2); }
-    .chamada p { font-size: 16px; }
-    .acoes .botao { padding-inline: 12px; }
-    .topo { gap: var(--s2); padding-block: var(--s2); }
-    .topo ul { gap: 12px; }
-    .marca svg { width: 88px; height: 30px; }
-    .pedido { padding-right: 40px; padding-left: 20px; }
+.chamada { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--s3) var(--s5); padding: var(--s4) var(--margem) 0; }
+.chamada p { margin: 0; flex: 1 1 420px; }
+.nota { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--s3) var(--s5); padding: var(--s3) var(--margem) var(--s4); }
+.nota p { margin: 0; flex: 1 1 420px; max-width: 92ch; font-size: 14px; color: var(--texto-suave); }
+.nota code { font-size: inherit; }
+
+/* Em pé: o trilho desce ao lado de cada tempo, com a altura na escala. Vai até 767 px porque, deitada em menos que isso,
+   a curva passa por cima do texto. */
+@media (max-width: 767px) {
+    .abertura { min-height: 0; }
+    .percurso { --alto: 104px; margin: var(--s3) 0 0; }
+    .percurso ol { flex: none; grid-template-rows: none; grid-auto-rows: auto; padding-inline: var(--margem); gap: 20px; }
+    .percurso ol::before { display: none; }
+    .escala { display: none; }
+    .pedido { min-height: var(--alto); padding: 0 0 0 32px; align-items: flex-start; }
+    .volta, .acerto .volta { inset: 0 auto auto 0; width: 16px; height: max(12px, calc(var(--alto) * var(--ms) / var(--total))); border: var(--trilho) solid var(--cor); border-top: 0; border-radius: 0 0 999px 999px; }
+    .acerto .volta { --trilho: 3px; }
+    .acerto .ponto { width: 7px; height: 7px; }
+    .ponto { --partida: 100cqw; --chegada: 100%; width: 11px; height: 11px; offset-path: inset(0 calc(var(--trilho) / 2) calc(var(--trilho) / 2) round 0 0 999px 999px); }
     .medida { display: block; }
-    .medida strong { display: block; font-size: 44px; }
-    .acerto strong { margin-bottom: 12px; font-size: min(28vw, 104px); }
-    .acerto .volta { inset-block: calc(min(28vw, 104px) * .46 - 14px) auto; height: 28px; }
+    .medida strong { display: block; font-size: 44px; margin-bottom: var(--s1); }
+    .acerto { min-height: 0; }
+    .erro .ponto { top: auto; right: auto; bottom: 0; left: -7px; }
+    .acerto strong { font-size: min(25.6vw, 128px); line-height: .9; margin-left: -.04em; margin-bottom: var(--s2); }
+    .chamada { padding-top: var(--s5); }
 }
 
-/* Em 320 px, com a fonte larga do Linux, o menu e o botão quebravam linha e tiravam o primeiro tempo da dobra. */
-@media (max-width: 359px) {
-    .topo ul { font-size: 14px; }
-    .acoes .botao { font-size: 13px; }
+/* Seções: o assunto à esquerda, o conteúdo à direita. */
+
+.secao { padding: var(--s6) var(--margem); border-top: 1px solid var(--linha); }
+.secao:first-child { border-top: 0; }
+.secao > * { min-width: 0; }
+.cabeca p:last-child { margin-bottom: 0; }
+.secao, .cenas { display: grid; gap: var(--s4) var(--s5); }
+
+@media (min-width: 1000px) {
+    .secao { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); }
+    .inteiro { grid-column: 1 / -1; }
 }
 
-/* Seções */
-
-section { padding-block: var(--s6); }
-section:not(.faixa) + section:not(.faixa) { padding-top: 0; }
-.faixa { background: var(--superficie); border-block: 1px solid var(--linha); }
-.faixa pre { background: var(--fundo); }
-
-.passos { display: grid; gap: var(--s4); margin: var(--s5) 0 0; padding: 0; list-style: none; counter-reset: passo; }
-.passos li { counter-increment: passo; display: grid; grid-template-columns: 48px minmax(0, 1fr); }
-.passos li::before { content: counter(passo); font: 800 48px/1 var(--titulo); color: var(--destaque); }
-.passos p { margin-top: 0; }
-.passos pre + p { margin-top: var(--s3); }
-
-.diagnostico { width: 100%; border-collapse: collapse; margin-top: var(--s4); }
-.diagnostico th, .diagnostico td { text-align: left; vertical-align: top; padding: var(--s3) var(--s3) var(--s3) 0; border-bottom: 1px solid var(--linha); }
-.diagnostico thead th { font-size: 13px; color: var(--texto-fraco); font-weight: 600; }
-.diagnostico td:first-child { width: 36%; font-weight: 700; }
-.diagnostico td:first-child code { white-space: normal; }
-
-@media (max-width: 640px) {
-    .diagnostico thead { position: absolute; left: -999px; }
-    .diagnostico tr { display: block; border-bottom: 1px solid var(--linha); padding-block: var(--s3); }
-    .diagnostico td { display: block; border: 0; padding: var(--s1) 0; }
-    .diagnostico td:first-child { width: auto; }
+.diagnostico { margin: 0; }
+.diagnostico div { display: grid; gap: var(--s2) var(--s5); padding-block: var(--s4); border-bottom: 1px solid var(--linha); }
+.diagnostico div:first-child { padding-top: 0; }
+.diagnostico div:last-child { border: 0; padding-bottom: 0; }
+.diagnostico dt { font-weight: 700; }
+.diagnostico dt code { color: var(--destaque); white-space: normal; }
+.diagnostico dd { margin: 0; max-width: 62ch; }
+@media (min-width: 1280px) {
+    .diagnostico div { grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); }
 }
 
-.lado { display: grid; gap: var(--s5); }
-.lado > * { min-width: 0; }
-@media (min-width: 900px) {
-    .lado { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
-}
-
-.limites { columns: 2 300px; column-gap: var(--s5); padding-left: 20px; }
+.limites { columns: 2 300px; column-gap: var(--s5); margin: 0; padding-left: 20px; }
 .limites li { break-inside: avoid; margin-bottom: var(--s3); }
-.sozinho { display: inline-block; padding-block: var(--s1); }
-
-@media (max-width: 640px) {
-    .passos li { display: block; position: relative; }
-    .passos li::before { position: absolute; font-size: 32px; }
-    .passos p:first-child { padding-left: 28px; min-height: 32px; }
-    .lado { gap: var(--s2); }
-}
+.sozinho { display: inline-block; padding-block: 10px; }
 
 /* Gravação e prints do terminal. O fundo é o do terminal gravado, nos dois temas. */
 
-.gravacao, .cenas img { display: block; width: 100%; height: auto; background: #0a0a0a; border: 1px solid var(--linha); border-radius: var(--raio); }
-.gravacao { margin-top: var(--s4); }
-.cenas { list-style: none; margin: var(--s5) 0 0; padding: 0; }
-.cenas li { display: grid; gap: var(--s3); border-top: 1px solid var(--linha); padding-block: var(--s4); }
+.gravacao, .cenas img { display: block; width: 100%; max-width: 1040px; height: auto; background: #0a0a0a; border: 1px solid var(--linha); border-radius: var(--raio); }
+.cenas { list-style: none; margin: var(--s4) 0 0; padding: 0; gap: 0; }
+.cenas li { display: grid; gap: var(--s3) var(--s5); border-top: 1px solid var(--linha); padding-block: var(--s4); }
+.cenas li:last-child { padding-bottom: 0; }
 .cenas li > * { min-width: 0; }
-.cenas p { margin: 0; color: var(--texto-fraco); }
-@media (min-width: 900px) {
-    .cenas li { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: var(--s5); align-items: start; }
+.cenas a { display: block; max-width: 1040px; }
+.cenas p { margin: 0; color: var(--texto-suave); }
+@media (min-width: 1000px) {
+    .cenas li { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); align-items: start; }
 }
 
-footer { border-top: 1px solid var(--linha); padding-block: var(--s4); font-size: 14px; color: var(--texto-fraco); }
+/* A última volta: a ida é a instalação, o retorno é o cabeçalho do acerto. */
+
+.ultima { margin: var(--s3) 0 0 calc(-1 * var(--margem)); padding: var(--s5) 0 var(--s5) var(--margem); border: var(--trilho) solid var(--destaque); border-left: 0; border-radius: 0 999px 999px 0; }
+.passos { list-style: none; margin: 0; padding: 0; counter-reset: passo; display: grid; gap: var(--s4) var(--s5); }
+.passos > li { counter-increment: passo; min-width: 0; }
+.passos p { margin: 0 0 var(--s2); }
+.passos .rotulo { display: flex; align-items: baseline; gap: 12px; }
+.passos .rotulo::before { content: counter(passo); font: 800 28px/1 var(--titulo); color: var(--destaque); }
+.passos .copiavel + p { margin-top: var(--s3); }
+.retorno { margin-top: var(--s4); }
+.retorno p { margin: 0 0 var(--s2); }
+.retorno pre { border-color: var(--destaque); font-size: clamp(15px, 1.5vw, 20px); font-weight: 700; }
+
+@media (min-width: 1000px) {
+    .ultima { padding-right: clamp(200px, 19vw, 300px); }
+    .passos { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+    .passos > li:first-child { grid-column: 1 / -1; }
+}
+@media (max-width: 999px) {
+    .ultima { margin-left: 0; padding: 0 0 var(--s5) var(--s4); border: solid var(--destaque); border-width: 0 0 var(--trilho) var(--trilho); border-radius: 0 0 0 40px; }
+}
+
+footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--s3); border-top: 1px solid var(--linha); padding: var(--s4) var(--margem); font-size: 14px; color: var(--texto-suave); }

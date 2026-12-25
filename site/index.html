@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-theme="dark">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,43 +7,36 @@
     <meta name="description" content="Um binário Go que fica na frente do seu site: cache HTTP, purge, TLS, métricas e vários nós.">
     <meta name="color-scheme" content="dark light">
     <link rel="icon" type="image/svg+xml" href="assets/simbolo.svg">
-    <link rel="preload" href="assets/big-shoulders-display-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="assets/oxanium-latin-600-800.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="estilo.css">
+    <script src="pagina.js"></script>
 </head>
 <body>
     <a class="pular" href="#conteudo">Pular para o conteúdo</a>
-    <header class="largura">
-        <nav class="topo" aria-label="Principal">
-            <a class="marca" href="./" aria-label="edgeling, início">
-                <svg viewBox="0 0 315 108" width="117" height="40" aria-hidden="true">
-                    <path d="M32 52V39a13 13 0 0 0-26 0v26a13 13 0 0 0 13 13h19M79 0v84M79 39a13 13 0 0 0-26 0v26a13 13 0 0 0 26 0M126 20v69a13 13 0 0 1-13 13h-15M126 39a13 13 0 0 0-26 0v26a13 13 0 0 0 26 0M147 52h26V39a13 13 0 0 0-26 0v26a13 13 0 0 0 13 13h19M194 0v84M215 20v64M215 0v12M236 84V20M236 39a13 13 0 0 1 26 0v45M309 20v69a13 13 0 0 1-13 13h-15M309 39a13 13 0 0 0-26 0v26a13 13 0 0 0 26 0"/>
-                    <path class="marca-acerto" d="M0 52h38"/>
-                </svg>
-            </a>
+    <header class="topo">
+        <a class="marca" href="./" aria-label="edgeling, início">
+            <svg viewBox="0 0 315 108" width="117" height="40" aria-hidden="true">
+                <path d="M32 52V39a13 13 0 0 0-26 0v26a13 13 0 0 0 13 13h19M79 0v84M79 39a13 13 0 0 0-26 0v26a13 13 0 0 0 26 0M126 20v69a13 13 0 0 1-13 13h-15M126 39a13 13 0 0 0-26 0v26a13 13 0 0 0 26 0M147 52h26V39a13 13 0 0 0-26 0v26a13 13 0 0 0 13 13h19M194 0v84M215 20v64M215 0v12M236 84V20M236 39a13 13 0 0 1 26 0v45M309 20v69a13 13 0 0 1-13 13h-15M309 39a13 13 0 0 0-26 0v26a13 13 0 0 0 26 0"/>
+                <path class="marca-acerto" d="M0 52h38"/>
+            </svg>
+        </a>
+        <h1>Sua CDN, no seu servidor</h1>
+        <nav aria-label="Principal">
             <ul>
-                <li><a href="#instalar">Instalar</a></li>
-                <li><a href="#limites">Limites</a></li>
-                <li><a href="https://github.com/edsuuu/edgeling">Código</a></li>
+                <li><a href="#instalar">instalar</a></li>
+                <li><a href="#limites">limites</a></li>
+                <li><a href="https://github.com/edsuuu/edgeling">código</a></li>
             </ul>
         </nav>
     </header>
 
     <main id="conteudo">
-        <div class="largura abertura">
-            <h1>Sua CDN, no seu servidor</h1>
-            <div class="chamada">
-                <p>O edgeling é um binário Go que fica na frente do seu site. Ele guarda o que a origem manda guardar, invalida na hora e divide o cache entre servidores.</p>
-                <div class="acoes">
-                    <a class="botao botao-cheio" href="#instalar">Instalar</a>
-                    <a class="botao" href="#nao-entrou">Minha página não entra no cache</a>
-                </div>
-            </div>
-
-            <figure class="percurso" id="percurso">
-                <div class="escala" aria-hidden="true"><span>cliente</span><span class="escala-no">nó</span><span>origem</span></div>
+        <div class="abertura">
+            <div class="percurso" id="percurso">
+                <div class="escala" aria-hidden="true"><span class="escala-no">nó, a 0,8 ms do cliente</span><span>origem</span></div>
                 <ol>
-                    <li class="pedido guarda" style="--ms:129.7; --depois:0">
-                        <div class="volta" aria-hidden="true"></div>
+                    <li class="pedido guarda" style="--ms:129.7; --sai:500ms">
+                        <div class="volta" aria-hidden="true"><span class="ponto"></span></div>
                         <div class="medida">
                             <strong>129,7 ms</strong>
                             <div>
@@ -52,8 +45,8 @@
                             </div>
                         </div>
                     </li>
-                    <li class="pedido acerto" style="--ms:.8; --depois:129.7">
-                        <div class="volta" aria-hidden="true"></div>
+                    <li class="pedido acerto" style="--ms:.8; --sai:2800ms">
+                        <div class="volta" aria-hidden="true"><span class="ponto"></span></div>
                         <div class="medida">
                             <strong>0,8 ms</strong>
                             <div>
@@ -62,8 +55,8 @@
                             </div>
                         </div>
                     </li>
-                    <li class="pedido guarda" style="--ms:128.9; --depois:130.5">
-                        <div class="volta" aria-hidden="true"></div>
+                    <li class="pedido guarda" style="--ms:128.9; --sai:3300ms">
+                        <div class="volta" aria-hidden="true"><span class="ponto"></span></div>
                         <div class="medida">
                             <strong>128,9 ms</strong>
                             <div>
@@ -72,8 +65,8 @@
                             </div>
                         </div>
                     </li>
-                    <li class="pedido direto" style="--ms:127.7; --depois:259.4">
-                        <div class="volta" aria-hidden="true"></div>
+                    <li class="pedido direto" style="--ms:127.7; --sai:5600ms">
+                        <div class="volta" aria-hidden="true"><span class="ponto"></span></div>
                         <div class="medida">
                             <strong>127,7 ms</strong>
                             <div>
@@ -83,71 +76,56 @@
                         </div>
                     </li>
                 </ol>
-                <figcaption>
-                    <span>O comprimento de cada volta está na escala do tempo; em tela estreita, a do acerto para em 7&nbsp;pixels para não sumir. Medido em uma máquina só, com uma origem de teste que espera 120&nbsp;ms. Mediana de 21 pedidos pelo <code>curl</code>.</span>
-                    <button class="botao" type="button" id="repetir" hidden>Repetir</button>
-                </figcaption>
-            </figure>
+            </div>
+            <div class="chamada">
+                <p>O edgeling é um binário Go que fica na frente do seu site. Ele guarda o que a origem manda guardar, invalida na hora e divide o cache entre servidores.</p>
+                <div class="acoes">
+                    <a class="botao botao-cheio" href="#instalar">Instalar</a>
+                    <a class="botao" href="#nao-entrou">Minha página não entra no cache</a>
+                </div>
+            </div>
+            <div class="nota">
+                <p>O comprimento de cada volta está na escala do tempo; a do acerto tem um tamanho mínimo, para não sumir. O ponto anda umas 15 vezes mais devagar que o pedido, e o do acerto, 150. Medido em uma máquina só, com uma origem de teste que espera 120&nbsp;ms. Mediana de 21 pedidos pelo <code>curl</code>.</p>
+                <button class="botao" type="button" id="andamento" hidden>Pausar</button>
+            </div>
         </div>
 
-        <section class="faixa" id="instalar" aria-labelledby="t-instalar">
-            <div class="largura">
-                <h2 id="t-instalar">Do código ao primeiro acerto</h2>
-                <ol class="passos">
-                    <li><div>
-                        <p>Compile com Go 1.27.</p>
-                        <pre>git clone https://github.com/edsuuu/edgeling && cd edgeling
-go build -trimpath -o edgeling ./cmd/edgeling</pre>
-                    </div></li>
-                    <li><div>
-                        <p>Escreva <code>edgeling.toml</code> com o domínio e o endereço do seu site. Este é para experimentar sem root.</p>
-                        <pre>[server]
-http = "127.0.0.1:4151"
-
-[cache]
-dir = "cache"
-
-[[site]]
-hosts = ["exemplo.com"]
-origin = "http://127.0.0.1:3000"</pre>
-                    </div></li>
-                    <li><div>
-                        <p>Confira o arquivo e suba o edgeling.</p>
-                        <pre>./edgeling check -c edgeling.toml
-./edgeling run -c edgeling.toml</pre>
-                        <p>Em outro terminal, rode duas vezes. Se o seu site manda <code>max-age</code>, a primeira resposta traz <code>fwd=miss; stored</code> e a segunda, <code>hit</code>.</p>
-                        <pre>curl -s -D - -o /dev/null -H 'Host: exemplo.com' http://127.0.0.1:4151/ | grep -i cache-status</pre>
-                    </div></li>
-                </ol>
-                <p>Para a porta 80, o serviço no Linux e o DNS, siga <a href="https://github.com/edsuuu/edgeling#em-produção">Em produção</a>. HTTPS por certificado em arquivo ou Let's Encrypt: veja <a href="https://github.com/edsuuu/edgeling/blob/main/docs/configuracao.md">todas as opções</a>.</p>
-            </div>
-        </section>
-
-        <section id="nao-entrou" aria-labelledby="t-nao">
-            <div class="largura">
+        <section class="secao" id="nao-entrou" aria-labelledby="t-nao">
+            <div class="cabeca">
                 <h2 id="t-nao">Minha página não entra no cache</h2>
                 <p>Toda resposta sai com o cabeçalho <code>Cache-Status</code>. Peça a página duas vezes e leia o da segunda.</p>
-                <table class="diagnostico">
-                    <thead><tr><th scope="col">O que você lê</th><th scope="col">O que fazer</th></tr></thead>
-                    <tbody>
-                        <tr><td><code>fwd=miss</code> sem <code>stored</code></td><td>A origem precisa mandar <code>max-age</code>, <code>s-maxage</code> ou <code>Expires</code>. Resposta com <code>Set-Cookie</code>, <code>private</code> ou <code>no-store</code> nunca é guardada. <code>HEAD</code> (<code>curl -I</code>) e <code>Range</code> sem o objeto em cache também aparecem assim: confira com <code>GET</code>.</td></tr>
-                        <tr><td><code>fwd=bypass; detail="header:..."</code></td><td>Chegou um cabeçalho que o edgeling não conhece. Se a resposta muda por ele, ponha em <code>forward_headers</code>; se é só rastreio de um balanceador, em <code>drop_headers</code>. A origem também pode citá-lo em <code>Vary</code>.</td></tr>
-                        <tr><td><code>fwd=bypass</code> sozinho</td><td>Método diferente de <code>GET</code> e <code>HEAD</code>, <code>GET</code> com corpo, WebSocket ou <code>Cache-Control: no-store</code> no pedido.</td></tr>
-                        <tr><td><code>hit</code> com conteúdo velho</td><td>Rode <code>edgeling purge --url</code>, <code>--tag</code>, <code>--prefix</code> ou <code>--all</code>.</td></tr>
-                        <tr><td>Erro 502 com origem em <code>localhost</code></td><td>Nome que resolve para rede interna é recusado. Escreva o IP (<code>127.0.0.1</code>) ou ligue <code>allow_private_origin</code>.</td></tr>
-                    </tbody>
-                </table>
             </div>
+            <dl class="diagnostico">
+                <div>
+                    <dt>Por que vem <code>fwd=miss</code> sem <code>stored</code>?</dt>
+                    <dd>A origem precisa mandar <code>max-age</code>, <code>s-maxage</code> ou <code>Expires</code>. Resposta com <code>Set-Cookie</code>, <code>private</code> ou <code>no-store</code> nunca é guardada. <code>HEAD</code> (<code>curl -I</code>) e <code>Range</code> sem o objeto em cache também aparecem assim: confira com <code>GET</code>.</dd>
+                </div>
+                <div>
+                    <dt>Por que vem <code>fwd=bypass; detail="header:..."</code>?</dt>
+                    <dd>Chegou um cabeçalho que o edgeling não conhece. Se a resposta muda por ele, ponha em <code>forward_headers</code>; se é só rastreio de um balanceador, em <code>drop_headers</code>. A origem também pode citá-lo em <code>Vary</code>.</dd>
+                </div>
+                <div>
+                    <dt>E <code>fwd=bypass</code> sozinho?</dt>
+                    <dd>O pedido é de um tipo que não passa pelo cache: método diferente de <code>GET</code> e <code>HEAD</code>, <code>GET</code> com corpo, WebSocket ou <code>Cache-Control: no-store</code> no pedido.</dd>
+                </div>
+                <div>
+                    <dt>Por que o <code>hit</code> traz conteúdo velho?</dt>
+                    <dd>A cópia guardada ainda vale ou, com <code>ttl</code> negativo, já venceu, mas ainda podia ser servida. Para trocar na hora, rode <code>edgeling purge --url</code>, <code>--tag</code>, <code>--prefix</code> ou <code>--all</code>.</dd>
+                </div>
+                <div>
+                    <dt>Por que dá erro 502 com origem em <code>localhost</code>?</dt>
+                    <dd>Nome que resolve para rede interna é recusado. Escreva o IP (<code>127.0.0.1</code>) ou ligue <code>allow_private_origin</code>.</dd>
+                </div>
+            </dl>
         </section>
 
-        <section class="faixa" id="nos" aria-labelledby="t-nos">
-            <div class="largura lado">
-                <div>
-                    <h2 id="t-nos">Três nós, um cai, os outros atendem</h2>
-                    <p>Os nós dividem o cache por hash e conversam por TLS mútuo. Um purge ou um <code>POST</code> em qualquer um vale em todos, e quem estava fora se atualiza ao voltar a falar com os outros.</p>
-                    <p>A saída inteira de <code>scripts/cluster-demo.sh</code>: três processos na mesma máquina, o dono do objeto morto com <code>kill -9</code> no meio de 200 pedidos.</p>
-                </div>
-                <pre aria-label="Saída do script de demonstração do cluster">compilando o edgeling...
+        <section class="secao" id="nos" aria-labelledby="t-nos">
+            <div class="cabeca">
+                <h2 id="t-nos">Três nós, um cai, os outros atendem</h2>
+                <p>Os nós dividem o cache por hash e conversam por TLS mútuo. Um purge ou um <code>POST</code> em qualquer um vale em todos, e quem estava fora se atualiza ao voltar a falar com os outros.</p>
+                <p>A saída inteira de <code>scripts/cluster-demo.sh</code>: três processos na mesma máquina, o dono do objeto morto com <code>kill -9</code> no meio de 200 pedidos.</p>
+            </div>
+            <pre aria-label="Saída do script de demonstração do cluster">compilando o edgeling...
 30 requisições, alternando os 3 nós
 <b>origem=1</b>
 kill -9 no nó 2, dono do objeto, no meio de 200 requisições, e mais 30 aos outros dois
@@ -164,101 +142,141 @@ POST no nó 3
 kill -9 no nó 2, POST no nó 1, kill -9 no nó 1, e o nó 2 volta só com o nó 3 de pé
 <b>POST perdido pelo nó 2 chegou a ele pelo nó 3</b>
 OK</pre>
-            </div>
-        </section>
-        <section id="terminal" aria-labelledby="t-terminal">
-            <div class="largura">
-                <h2 id="t-terminal">Quatro cenas no terminal</h2>
-                <p>Sessões de verdade, com uma loja de teste nesta máquina: falta e acerto, purge por tag, métricas e a queda de um nó.</p>
-                <video class="gravacao" controls muted playsinline preload="none" poster="assets/falta-acerto.png" width="1040" height="640" aria-label="Gravação das quatro cenas no terminal, sem áudio">
-                    <source src="assets/demo.mp4" type="video/mp4">
-                    <a href="assets/demo.mp4">Baixar a gravação</a>
-                </video>
-                <ol class="cenas">
-                    <li>
-                        <div>
-                            <h3>Falta e acerto</h3>
-                            <p>O mesmo produto, duas vezes. A segunda resposta sai do edgeling, com <code>Age</code>, e a origem registra uma busca.</p>
-                        </div>
-                        <a href="assets/falta-acerto.png">
-                            <picture>
-                                <source media="(max-width: 640px)" srcset="assets/falta-acerto-mobile.png" width="928" height="1378">
-                                <img src="assets/falta-acerto.png" width="1040" height="564" loading="lazy" alt="Terminal com dois curl do mesmo produto: o primeiro traz fwd=miss; stored, o segundo traz hit, e a origem registra uma única busca">
-                            </picture>
-                        </a>
-                    </li>
-                    <li>
-                        <div>
-                            <h3>Purge por tag</h3>
-                            <p>O preço muda na origem. A cópia antiga segue valendo até o <code>edgeling purge --tag</code>.</p>
-                        </div>
-                        <a href="assets/purge.png">
-                            <picture>
-                                <source media="(max-width: 640px)" srcset="assets/purge-mobile.png" width="928" height="1188">
-                                <img src="assets/purge.png" width="1040" height="336" loading="lazy" alt="Terminal mostrando o preço antigo em cache, o purge pela tag produto-42 e o preço novo em seguida">
-                            </picture>
-                        </a>
-                    </li>
-                    <li>
-                        <div>
-                            <h3>Métricas</h3>
-                            <p>Acertos, faltas, passagens diretas, buscas na origem e disco, em texto Prometheus.</p>
-                        </div>
-                        <a href="assets/metricas.png">
-                            <picture>
-                                <source media="(max-width: 640px)" srcset="assets/metricas-mobile.png" width="928" height="1112">
-                                <img src="assets/metricas.png" width="1040" height="317" loading="lazy" alt="Terminal com a passagem direta por X-Api-Key e os contadores de /metrics">
-                            </picture>
-                        </a>
-                    </li>
-                    <li>
-                        <div>
-                            <h3>Um nó cai</h3>
-                            <p>Três nós, uma busca na origem. O dono do objeto morre, os outros respondem 200, e um purge vale nos dois.</p>
-                        </div>
-                        <a href="assets/cluster.png">
-                            <picture>
-                                <source media="(max-width: 640px)" srcset="assets/cluster-mobile.png" width="928" height="1492">
-                                <img src="assets/cluster.png" width="1040" height="469" loading="lazy" alt="Terminal com três nós: uma busca na origem, kill -9 no nó dono, respostas 200 nos outros dois e purge valendo em ambos">
-                            </picture>
-                        </a>
-                    </li>
-                </ol>
-            </div>
         </section>
 
-        <section id="limites" aria-labelledby="t-limites">
-            <div class="largura">
+        <section class="secao" id="terminal" aria-labelledby="t-terminal">
+            <div class="cabeca">
+                <h2 id="t-terminal">Quatro cenas no terminal</h2>
+                <p>Sessões de verdade, com uma loja de teste nesta máquina: falta e acerto, purge por tag, métricas e a queda de um nó.</p>
+            </div>
+            <video class="gravacao" controls muted playsinline preload="none" poster="assets/cluster.png" width="1040" height="640" aria-label="Gravação das quatro cenas no terminal, sem áudio">
+                <source src="assets/demo.mp4" type="video/mp4">
+                <a href="assets/demo.mp4">Baixar a gravação</a>
+            </video>
+            <ol class="cenas inteiro">
+                <li>
+                    <div>
+                        <h3>Falta e acerto</h3>
+                        <p>O mesmo produto, duas vezes. A segunda resposta sai do edgeling, com <code>Age</code>, e a origem registra uma busca.</p>
+                    </div>
+                    <a href="assets/falta-acerto.png">
+                        <picture>
+                            <source media="(max-width: 640px)" srcset="assets/falta-acerto-mobile.png" width="928" height="1378">
+                            <img src="assets/falta-acerto.png" width="1040" height="564" loading="lazy" alt="Terminal com dois curl do mesmo produto: o primeiro traz fwd=miss; stored, o segundo traz hit, e a origem registra uma única busca">
+                        </picture>
+                    </a>
+                </li>
+                <li>
+                    <div>
+                        <h3>Purge por tag</h3>
+                        <p>O preço muda na origem. A cópia antiga segue valendo até o <code>edgeling purge --tag</code>.</p>
+                    </div>
+                    <a href="assets/purge.png">
+                        <picture>
+                            <source media="(max-width: 640px)" srcset="assets/purge-mobile.png" width="928" height="1188">
+                            <img src="assets/purge.png" width="1040" height="336" loading="lazy" alt="Terminal mostrando o preço antigo em cache, o purge pela tag produto-42 e o preço novo em seguida">
+                        </picture>
+                    </a>
+                </li>
+                <li>
+                    <div>
+                        <h3>Métricas</h3>
+                        <p>Acertos, faltas, passagens diretas, buscas na origem e disco, em texto Prometheus.</p>
+                    </div>
+                    <a href="assets/metricas.png">
+                        <picture>
+                            <source media="(max-width: 640px)" srcset="assets/metricas-mobile.png" width="928" height="1112">
+                            <img src="assets/metricas.png" width="1040" height="317" loading="lazy" alt="Terminal com a passagem direta por X-Api-Key e os contadores de /metrics">
+                        </picture>
+                    </a>
+                </li>
+                <li>
+                    <div>
+                        <h3>Um nó cai</h3>
+                        <p>Três nós, uma busca na origem. O dono do objeto morre, os outros respondem 200, e um purge vale nos dois.</p>
+                    </div>
+                    <a href="assets/cluster.png">
+                        <picture>
+                            <source media="(max-width: 640px)" srcset="assets/cluster-mobile.png" width="928" height="1492">
+                            <img src="assets/cluster.png" width="1040" height="469" loading="lazy" alt="Terminal com três nós: uma busca na origem, kill -9 no nó dono, respostas 200 nos outros dois e purge valendo em ambos">
+                        </picture>
+                    </a>
+                </li>
+            </ol>
+        </section>
+
+        <section class="secao" id="limites" aria-labelledby="t-limites">
+            <div class="cabeca">
                 <h2 id="t-limites">O que ele não faz</h2>
-                <ul class="limites">
-                    <li>Sem HTTP/3, compressão no nó, WAF nem limite de taxa.</li>
-                    <li>Não escolhe o servidor do visitante: isso é do seu DNS ou balanceador.</li>
-                    <li>Let's Encrypt só com um servidor. Em cluster, use certificado em arquivo.</li>
-                    <li>Sem <code>max-age</code>, <code>s-maxage</code> ou <code>Expires</code>, nada é guardado.</li>
-                    <li>Com <code>s-maxage</code>, o conteúdo vencido nunca é servido. Para <code>stale-while-revalidate</code>, use <code>max-age</code>.</li>
-                    <li>Linux em produção. Windows não é suportado.</li>
-                </ul>
                 <p><a class="sozinho" href="https://github.com/edsuuu/edgeling#limites-conhecidos">Lista completa de limites</a></p>
+            </div>
+            <ul class="limites">
+                <li>Sem HTTP/3, compressão no nó, WAF nem limite de taxa.</li>
+                <li>Não escolhe o servidor do visitante: isso é do seu DNS ou balanceador.</li>
+                <li>Let's Encrypt só com um servidor. Em cluster, use certificado em arquivo.</li>
+                <li>Sem <code>max-age</code>, <code>s-maxage</code> ou <code>Expires</code>, nada é guardado.</li>
+                <li>Com <code>s-maxage</code>, o conteúdo vencido nunca é servido. Para <code>stale-while-revalidate</code>, use <code>max-age</code>.</li>
+                <li>Linux em produção. Windows não é suportado.</li>
+            </ul>
+        </section>
+
+        <section class="secao" id="instalar" aria-labelledby="t-instalar">
+            <div class="cabeca inteiro">
+                <h2 id="t-instalar">Do código ao primeiro acerto</h2>
+                <p>Para a porta 80, o serviço no Linux e o DNS, siga <a href="https://github.com/edsuuu/edgeling#em-produção">Em produção</a>. HTTPS por certificado em arquivo ou Let's Encrypt: veja <a href="https://github.com/edsuuu/edgeling/blob/main/docs/configuracao.md">todas as opções</a>.</p>
+            </div>
+            <div class="ultima inteiro">
+                <ol class="passos">
+                    <li>
+                        <p class="rotulo">Compile com Go 1.27.</p>
+                        <div class="copiavel">
+                            <pre>git clone https://github.com/edsuuu/edgeling && cd edgeling && go build <span class="junto">-trimpath</span> -o edgeling ./cmd/edgeling</pre>
+                            <button class="botao" type="button" data-copiar hidden>Copiar</button>
+                        </div>
+                    </li>
+                    <li>
+                        <p class="rotulo"><span>Escreva <code>edgeling.toml</code> com o domínio e o endereço do seu site. Este é para experimentar sem root.</span></p>
+                        <div class="copiavel">
+                            <pre>[server]
+http = "127.0.0.1:4151"
+
+[cache]
+dir = "cache"
+
+[[site]]
+hosts = ["exemplo.com"]
+origin = "http://127.0.0.1:3000"</pre>
+                            <button class="botao" type="button" data-copiar hidden>Copiar</button>
+                        </div>
+                    </li>
+                    <li>
+                        <p class="rotulo">Confira o arquivo e suba o edgeling.</p>
+                        <div class="copiavel">
+                            <pre>./edgeling check -c edgeling.toml
+./edgeling run -c edgeling.toml</pre>
+                            <button class="botao" type="button" data-copiar hidden>Copiar</button>
+                        </div>
+                        <p>Em outro terminal, rode duas vezes. Se o seu site manda <code>max-age</code>, a primeira resposta traz <code>fwd=miss; stored</code>.</p>
+                        <div class="copiavel">
+                            <pre>curl -s -D - -o /dev/null -H 'Host: exemplo.com' http://127.0.0.1:4151/ | grep -i <span class="junto">cache-status</span></pre>
+                            <button class="botao" type="button" data-copiar hidden>Copiar</button>
+                        </div>
+                    </li>
+                </ol>
+                <div class="retorno">
+                    <p>A segunda já volta do nó:</p>
+                    <div class="copiavel">
+                        <pre>Cache-Status: edgeling; hit; ttl=598</pre>
+                        <button class="botao" type="button" data-copiar hidden>Copiar</button>
+                    </div>
+                </div>
             </div>
         </section>
     </main>
 
     <footer>
-        <div class="largura">edgeling, licença Apache-2.0. Fonte dos títulos: Big Shoulders, <a href="assets/OFL-big-shoulders.txt">SIL OFL</a>.</div>
+        <span>edgeling, licença Apache-2.0. Fonte dos títulos: Oxanium, <a href="assets/OFL-oxanium.txt">SIL OFL</a>.</span>
+        <button class="botao" type="button" id="tema" hidden>Tema claro</button>
     </footer>
-
-    <script>
-        const percurso = document.getElementById('percurso');
-        const repetir = document.getElementById('repetir');
-
-        if (matchMedia('(prefers-reduced-motion: no-preference)').matches) {
-            repetir.hidden = false;
-            repetir.addEventListener('click', () => {
-                percurso.classList.add('parado');
-                void percurso.offsetWidth;
-                percurso.classList.remove('parado');
-            });
-        }
-    </script>
 </body>
 </html>

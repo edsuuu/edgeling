@@ -1,83 +1,185 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-theme="dark">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>edgeling: design system</title>
     <link rel="icon" type="image/svg+xml" href="../../site/assets/simbolo.svg">
     <link rel="stylesheet" href="../../site/estilo.css">
+    <script src="../../site/pagina.js"></script>
     <style>
-        .lista { display: flex; flex-wrap: wrap; align-items: end; gap: var(--s4); list-style: none; margin: var(--s4) 0; padding: 0; }
-        .cores li { width: 112px; }
-        .cores span { display: block; width: 104px; height: 64px; margin-bottom: var(--s2); border: 1px solid var(--linha); border-radius: var(--raio); }
-        .assinatura svg { width: min(100%, 560px); height: auto; margin-top: var(--s4); }
+        .lista { display: flex; flex-wrap: wrap; align-items: end; gap: var(--s4); list-style: none; margin: var(--s4) 0 0; padding: 0; }
+        .cores { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); align-items: start; margin: 0; }
+        .cores span { display: block; height: 72px; margin-bottom: var(--s2); border: 1px solid var(--texto-suave); }
+        .cores small { display: block; font-size: 14px; color: var(--texto-suave); }
+        .volta-demo { margin-left: calc(-1 * var(--margem)); margin-right: calc(-1 * var(--margem)); }
+        .volta-demo > p { padding-left: var(--margem); }
+        .assinatura svg { width: min(100%, 560px); height: auto; }
+        .tipos p { margin: 0 0 var(--s4); max-width: none; }
+        .tipos small { display: block; font: 14px/1.5 var(--corpo); color: var(--texto-suave); }
+        .t-acerto { font: 800 max(min(25.6vw, 96px), min(15.3vw, 220px))/1 var(--titulo); color: var(--destaque); white-space: nowrap; }
+        .t-tempo { font: 600 56px/1 var(--titulo); }
+        .t-letras { font: 600 28px/1.3 var(--titulo); }
     </style>
 </head>
 <body>
-<main>
-    <section aria-labelledby="t-marca"><div class="largura">
-        <button class="botao" type="button" onclick="const r = document.documentElement; r.dataset.theme = r.dataset.theme === 'light' ? 'dark' : 'light'">Trocar tema</button>
-        <h1 class="marca assinatura" id="t-marca" aria-label="edgeling">
-        <svg viewBox="0 0 315 108" width="117" height="40" aria-hidden="true">
-            <path d="M32 52V39a13 13 0 0 0-26 0v26a13 13 0 0 0 13 13h19M79 0v84M79 39a13 13 0 0 0-26 0v26a13 13 0 0 0 26 0M126 20v69a13 13 0 0 1-13 13h-15M126 39a13 13 0 0 0-26 0v26a13 13 0 0 0 26 0M147 52h26V39a13 13 0 0 0-26 0v26a13 13 0 0 0 13 13h19M194 0v84M215 20v64M215 0v12M236 84V20M236 39a13 13 0 0 1 26 0v45M309 20v69a13 13 0 0 1-13 13h-15M309 39a13 13 0 0 0-26 0v26a13 13 0 0 0 26 0"/>
-            <path class="marca-acerto" d="M0 52h38"/>
-        </svg>
-        </h1>
-        <p>A assinatura tem uma espessura só e as mesmas curvas da volta de um pedido. No primeiro "e", a barra verde é o acerto: vai até o nó e para. O arco é o caminho mais longo, pela origem. O nome fica sempre em minúsculas.</p>
-        <ul class="lista">
-            <li><img src="../../site/assets/simbolo.svg" width="128" height="128" alt="Símbolo do edgeling em 128 pixels"></li>
-            <li><img src="../../site/assets/simbolo.svg" width="48" height="48" alt="Em 48 pixels"></li>
-            <li><img src="../../site/assets/simbolo.svg" width="16" height="16" alt="Em 16 pixels"></li>
-        </ul>
-    </div></section>
+    <main>
+        <section class="secao" aria-labelledby="t-marca">
+            <div class="cabeca">
+                <h1 id="t-marca">Design system do edgeling</h1>
+                <p>Cada pedido é uma volta: sai do cliente, passa pelo nó e, se precisar, vai até a origem. O comprimento é o tempo. O tempo do acerto é sempre o maior elemento da página; o título fica em 20 px.</p>
+                <p><button class="botao" type="button" id="tema" hidden>Tema claro</button></p>
+            </div>
+            <div>
+                <div class="marca assinatura"><svg viewBox="0 0 315 108" width="117" height="40" aria-hidden="true">
+                <path d="M32 52V39a13 13 0 0 0-26 0v26a13 13 0 0 0 13 13h19M79 0v84M79 39a13 13 0 0 0-26 0v26a13 13 0 0 0 26 0M126 20v69a13 13 0 0 1-13 13h-15M126 39a13 13 0 0 0-26 0v26a13 13 0 0 0 26 0M147 52h26V39a13 13 0 0 0-26 0v26a13 13 0 0 0 13 13h19M194 0v84M215 20v64M215 0v12M236 84V20M236 39a13 13 0 0 1 26 0v45M309 20v69a13 13 0 0 1-13 13h-15M309 39a13 13 0 0 0-26 0v26a13 13 0 0 0 26 0"/>
+                <path class="marca-acerto" d="M0 52h38"/>
+            </svg></div>
+                <p>A assinatura tem uma espessura só e as mesmas curvas da volta. No primeiro "e", a barra verde é o acerto: vai até o nó e para. O nome fica sempre em minúsculas.</p>
+                <ul class="lista">
+                    <li><img src="../../site/assets/simbolo.svg" width="128" height="128" alt="Símbolo do edgeling em 128 pixels"></li>
+                    <li><img src="../../site/assets/simbolo.svg" width="48" height="48" alt="Em 48 pixels"></li>
+                    <li><img src="../../site/assets/simbolo.svg" width="16" height="16" alt="Em 16 pixels"></li>
+                </ul>
+            </div>
+        </section>
 
-    <section class="faixa" aria-labelledby="t-cores">
-        <div class="largura">
-        <h2 id="t-cores">Cores</h2>
-        <p>No percurso, verde é acerto ou nó, e cinza é quem foi à origem. Fora dele, o verde marca link, número de passo e ação principal.</p>
-        <ul class="lista cores">
-        <li><span style="background: var(--fundo)"></span><code>--fundo</code></li>
-        <li><span style="background: var(--superficie)"></span><code>--superficie</code></li>
-        <li><span style="background: var(--linha)"></span><code>--linha</code></li>
-        <li><span style="background: var(--texto)"></span><code>--texto</code></li>
-        <li><span style="background: var(--texto-fraco)"></span><code>--texto-fraco</code></li>
-        <li><span style="background: var(--destaque)"></span><code>--destaque</code></li>
-        <li><span style="background: var(--acerto)"></span><code>--acerto</code></li>
-        <li><span style="background: var(--longe)"></span><code>--longe</code></li>
-        <li><span style="background: var(--cheio)"></span><code>--cheio</code></li>
-        </ul>
-        </div>
-    </section>
+        <section class="secao" aria-labelledby="t-cores">
+            <div class="cabeca">
+                <h2 id="t-cores">Seis cores</h2>
+                <p>Escuro por padrão, com o claro no botão de tema. No percurso, verde é acerto ou nó, e cinza é quem foi à origem.</p>
+            </div>
+            <ul class="lista cores">
+                <li><span style="background: var(--fundo)"></span><code>--fundo</code><small>Preto neutro; no claro, branco quente</small></li>
+                <li><span style="background: var(--texto)"></span><code>--texto</code><small>Texto e tempos</small></li>
+                <li><span style="background: var(--texto-suave)"></span><code>--texto-suave</code><small>Texto de apoio, trilho até a origem, borda de botão</small></li>
+                <li><span style="background: var(--destaque)"></span><code>--destaque</code><small>O nó, o acerto, link, ação principal, foco</small></li>
+                <li><span style="background: var(--sobre-destaque)"></span><code>--sobre-destaque</code><small>Texto no botão cheio</small></li>
+                <li><span style="background: var(--linha)"></span><code>--linha</code><small>Só divisória</small></li>
+            </ul>
+        </section>
 
-    <section aria-labelledby="t-texto"><div class="largura">
-        <h2 id="t-texto">Título de seção</h2>
-        <p>Texto corrido em fonte do sistema, com <a href="#t-texto">link</a> e <code>Cache-Status: edgeling; hit</code>.</p>
-        <p class="acoes"><button class="botao botao-cheio" type="button">Principal</button> <button class="botao" type="button">Secundário</button> <button class="botao" type="button" disabled>Desativado</button></p>
-        <pre>$ edgeling purge -c edgeling.toml --tag artigo
-<b>{"applied":["local"]}</b></pre>
-    </div></section>
+        <section class="secao" aria-labelledby="t-letra">
+            <div class="cabeca">
+                <h2 id="t-letra">Letra</h2>
+                <p>Oxanium 600 e 800 nos tempos e nos títulos. Texto na fonte do sistema. Comando e cabeçalho HTTP na monoespaçada do sistema.</p>
+            </div>
+            <div class="tipos">
+                <p class="t-acerto">0,8 ms</p>
+                <p><small>Acerto: 800, 15,3% da largura da janela (220 px em 1440, 96 px em 375)</small></p>
+                <p class="t-tempo">129,7 ms</p>
+                <p><small>Outros tempos: 600, 56 px até 1440, 76 px no máximo; 44 px com o trilho em pé</small></p>
+                <p class="t-letras">São três nós, você põe à mão, já é útil</p>
+                <p><small>Título de seção: 600, de 26 a 36 px, com os acentos do português</small></p>
+                <p>Texto corrido, 16 px, com <a href="#t-letra">link</a> e <code>Cache-Status: edgeling; hit</code>.</p>
+            </div>
+        </section>
 
-    <section aria-labelledby="t-volta"><div class="largura">
-        <h2 id="t-volta">A volta de um pedido</h2>
-        <p><code>--ms</code> é o tempo medido e dá o comprimento, na escala de <code>--total</code>. <code>--depois</code> é a soma do que veio antes e dá a ordem do movimento. O quadrado de cima é o nó; o de baixo, a cópia guardada.</p>
-        <div class="percurso" id="percurso">
-        <ol>
-            <li class="pedido guarda" style="--ms:129.7; --depois:0">
-                <div class="volta" aria-hidden="true"></div>
-                <div class="medida"><strong>129,7 ms</strong><div><h2>Falta, com cópia guardada</h2><code>class="pedido guarda" <span class="junto">style="--ms:129.7;</span> <span class="junto">--depois:0"</span></code></div></div>
-            </li>
-            <li class="pedido acerto" style="--ms:.8; --depois:129.7">
-                <div class="volta" aria-hidden="true"></div>
-                <div class="medida"><strong>0,8 ms</strong><div><h2>Acerto</h2><code>class="pedido acerto" <span class="junto">style="--ms:.8;</span> <span class="junto">--depois:129.7"</span></code></div></div>
-            </li>
-            <li class="pedido direto" style="--ms:127.7; --depois:130.5">
-                <div class="volta" aria-hidden="true"></div>
-                <div class="medida"><strong>127,7 ms</strong><div><h2>Passagem direta</h2><code>class="pedido direto" <span class="junto">style="--ms:127.7;</span> <span class="junto">--depois:130.5"</span></code></div></div>
-            </li>
-        </ol>
-        </div>
-        <p><button class="botao" type="button" onclick="const p = document.getElementById('percurso'); p.classList.add('parado'); void p.offsetWidth; p.classList.remove('parado')">Repetir</button></p>
-    </div></section>
-</main>
+        <section class="secao" aria-labelledby="t-volta">
+            <div class="cabeca inteiro">
+                <h2 id="t-volta">A volta de um pedido</h2>
+                <p><code>--ms</code> é o tempo medido e dá o comprimento. <code>--sai</code> é quando o ponto parte. A linha verde é o nó, a 0,8 ms do cliente. Até 767 px de largura, o trilho fica em pé. O texto não encosta no trilho: a linha cresce com ele, e a folga à direita é a da curva.</p>
+            </div>
+            <div class="inteiro volta-demo">
+                <div class="percurso" id="percurso">
+                    <div class="escala" aria-hidden="true"><span class="escala-no">nó, a 0,8 ms do cliente</span><span>origem</span></div>
+                    <ol>
+                    <li class="pedido guarda" style="--ms:129.7; --sai:300ms">
+                        <div class="volta" aria-hidden="true"><span class="ponto"></span></div>
+                        <div class="medida">
+                            <strong>129,7 ms</strong>
+                            <div>
+                                <h2>Falta: vai à origem e é guardada</h2>
+                                <code>class="pedido guarda"</code>
+                            </div>
+                        </div>
+                    </li>
+                    <li class="pedido acerto" style="--ms:.8; --sai:2500ms">
+                        <div class="volta" aria-hidden="true"><span class="ponto"></span></div>
+                        <div class="medida">
+                            <strong>0,8 ms</strong>
+                            <div>
+                                <h2>Acerto: volta no nó</h2>
+                                <code>class="pedido acerto"</code>
+                            </div>
+                        </div>
+                    </li>
+                    <li class="pedido direto" style="--ms:127.7; --sai:2900ms">
+                        <div class="volta" aria-hidden="true"><span class="ponto"></span></div>
+                        <div class="medida">
+                            <strong>127,7 ms</strong>
+                            <div>
+                                <h2>Passagem direta: trilho tracejado</h2>
+                                <code>class="pedido direto"</code>
+                            </div>
+                        </div>
+                    </li>
+                    <li class="pedido erro" style="--ms:129.7; --sai:0ms">
+                        <div class="volta" aria-hidden="true"><span class="ponto"></span></div>
+                        <div class="medida">
+                            <strong>502</strong>
+                            <div>
+                                <h2>Erro da origem: a ida para no ponto vazio e não há retorno</h2>
+                                <code>class="pedido erro"</code>
+                            </div>
+                        </div>
+                    </li>
+                    </ol>
+                </div>
+                <p><button class="botao" type="button" id="andamento" hidden>Pausar</button></p>
+            </div>
+        </section>
+
+        <section class="secao" aria-labelledby="t-botoes">
+            <div class="cabeca">
+                <h2 id="t-botoes">Botões</h2>
+                <p>Raio de 2 px e 44 px de altura. Passe o mouse, aperte e use <kbd>Tab</kbd> para ver os estados.</p>
+            </div>
+            <p class="acoes"><button class="botao botao-cheio" type="button">Principal</button> <button class="botao" type="button">Secundário</button> <button class="botao botao-cheio" type="button" disabled>Principal desativado</button> <button class="botao" type="button" disabled>Desativado</button></p>
+        </section>
+
+        <section class="secao" aria-labelledby="t-bloco">
+            <div class="cabeca">
+                <h2 id="t-bloco">Bloco copiável</h2>
+                <p>Comando, arquivo ou cabeçalho de resposta. O botão responde "Copiado"; se o navegador negar, seleciona o texto e responde "Selecionado".</p>
+            </div>
+            <div class="copiavel">
+                <pre>Cache-Status: edgeling; hit; ttl=598</pre>
+                <button class="botao" type="button" data-copiar hidden>Copiar</button>
+            </div>
+        </section>
+
+        <section class="secao" aria-labelledby="t-pergunta">
+            <div class="cabeca">
+                <h2 id="t-pergunta">Pergunta e resposta</h2>
+                <p>A pergunta traz o que a pessoa leu no cabeçalho.</p>
+            </div>
+            <dl class="diagnostico">
+                <div>
+                    <dt>Por que o <code>hit</code> traz conteúdo velho?</dt>
+                    <dd>A cópia guardada ainda vale ou, com <code>ttl</code> negativo, já venceu, mas ainda podia ser servida. Para trocar na hora, rode <code>edgeling purge --url</code>, <code>--tag</code>, <code>--prefix</code> ou <code>--all</code>.</dd>
+                </div>
+            </dl>
+        </section>
+
+        <section class="secao" aria-labelledby="t-ultima">
+            <div class="cabeca inteiro">
+                <h2 id="t-ultima">A última volta</h2>
+                <p>Fecha a página. A ida leva os passos da instalação, o retorno traz o cabeçalho do acerto.</p>
+            </div>
+            <div class="ultima inteiro">
+                <ol class="passos">
+                    <li>
+                        <p class="rotulo">Primeiro passo.</p>
+                        <pre>./edgeling check -c edgeling.toml</pre>
+                    </li>
+                </ol>
+                <div class="retorno">
+                    <p>A segunda já volta do nó:</p>
+                    <pre>Cache-Status: edgeling; hit; ttl=598</pre>
+                </div>
+            </div>
+        </section>
+    </main>
 </body>
 </html>
