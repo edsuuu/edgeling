@@ -569,5 +569,5 @@ Feita por quem refez a página, e não por outra pessoa. Comando: `cd qa && npx 
 - Primeira dobra olhada depois da correção: 320, 375, 768, 1440 e 1920 px, nos dois temas; 641, 667, 700, 740, 767, 768x600, 844, 932, 1000 e 1024 px, só no escuro. A página inteira foi olhada, em tamanho reduzido, em 320, 375 e 1920 px no claro e em 667, 700, 767 e 1440 px no escuro. As outras larguras foram só testadas. Prints em `docs/evidencias/design/`.
 - Antes da correção, o meio do movimento foi olhado nos três navegadores (1440 e 375 px, no escuro). Depois dela, só no Chromium, em 1440 px.
 - Em cinza e com o cinza invertido, ao lado das 17 dobras de 24/12, a página só lembra a versão anterior dela mesma, por causa das voltas.
-- As conferências de texto e arquivo do `check-repo.sh` passaram. A parte que compila e testa o produto não rodou: o produto não mudou.
+- As conferências de texto e arquivo do `check-repo.sh` passaram. O `go vet` e os testes Go com `-race` também passaram. Os três builds cruzados não rodaram: o produto não mudou.
 - Não testado: CI no Linux com esta página, Safari do iPhone, Chrome do Android e leitor de tela.
