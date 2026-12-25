@@ -395,3 +395,17 @@ Correções da revisão da T8:
 - Os prints de 100 colunas tinham letra de uns 4 px no celular. A versão de 44 colunas sai da mesma gravação, com as linhas dobradas nos espaços. O vídeo continua um só, e no celular ele pede tela cheia.
 - Opção de comando e nome de cabeçalho não quebram mais no hífen (`--prefix`, `no-store`).
 - O primeiro CI em Linux reprovou a primeira dobra em 320 px: com a DejaVu Sans, mais larga, o menu e um botão ganhavam uma linha, e o primeiro tempo terminava em 577 px de 568. Abaixo de 360 px, o menu passou a 14 px e os botões a 13 px; com a mesma fonte, termina em 520 px.
+
+## As voltas mandam na dobra (25/12/2026)
+
+- Pedido do dono, em 24/12: cada projeto com um design diferente. A página tinha o mesmo esqueleto de outras: título gigante, texto, botões e o desenho embaixo. O título foi para a linha da marca, com 20 px, e o tempo do acerto virou o maior elemento.
+- As voltas saem da borda da janela, sem coluna central. Com isso o cliente é a própria borda, e a linha do nó fica no lugar certo da escala, atravessando os quatro pedidos. Ela substitui os quadradinhos.
+- Big Shoulders saiu, porque era também a fonte de outro projeto. Entrou a Oxanium, WOFF2 variável de 12 KB do Google Fonts. Os acentos do português foram conferidos no design system.
+- Tema: abre no escuro para todos, e não mais pela preferência do sistema. O claro continua completo, no botão do rodapé. Sem JavaScript, só o escuro.
+- O ponto não segue a mesma lentidão nos quatro: a ida à origem fica umas 15 vezes mais lenta que o real, e o acerto, 150. Na mesma proporção ele levaria 12 ms, menos que um quadro da tela. A nota da medição diz isso.
+- O percurso dura mais de 5 s, então tem pausar, continuar e repetir em um botão só. O tempo de quem foi à origem acende quando o ponto volta; o do acerto fica aceso desde o começo.
+- A tabela de diagnóstico virou perguntas e respostas, com o mesmo conteúdo. A instalação foi para o fim, dentro da última volta, e o `git clone` e o `go build` ficaram em uma linha só, para copiar de uma vez.
+- Botões de copiar: se o navegador negar a área de transferência, o texto fica selecionado e o botão diz "Selecionado".
+- As faixas com outro fundo saíram, junto com os tokens `--superficie`, `--acerto`, `--longe` e `--cheio`. São seis cores.
+- A volta de erro da origem (`502`) existe só no design system: a página não mostra tempo que não foi medido.
+- A capa do vídeo passou a ser a cena da queda do nó. Era igual ao print logo abaixo.

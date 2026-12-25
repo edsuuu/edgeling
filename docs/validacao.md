@@ -550,3 +550,21 @@ Feita em 23/12/2026 por quem corrigiu a página, e não por outra pessoa. Comand
 - O primeiro job `site` no Linux reprovou 3 de 210: a primeira dobra em 320 px, um por navegador. Com a DejaVu Sans, o defeito se repetiu no Mac com o mesmo número (577 px de 568). Corrigido, termina em 520 px, e os 27 casos de 320 px passaram.
 - No commit `001b529`, o job `site` passou no Linux com 210 casos. A página publicada passou nos 42 casos de 375 e 1440 px, 14 por navegador, e os arquivos no ar são iguais aos de `site/`.
 - Não testado: Safari do iPhone e Chrome do Android em aparelho; leitor de tela; a reprodução do vídeo até o fim nesta rodada.
+
+## Página com as voltas na dobra (25/12/2026)
+
+Feita por quem refez a página, e não por outra pessoa. Comando: `cd qa && npx playwright test --workers=1`, com `@playwright/test` 1.66.1, no macOS arm64.
+
+| Navegador | Casos | Resultado |
+|---|---|---|
+| Chromium | 80 | 80 passaram |
+| Firefox | 80 | 80 passaram |
+| WebKit | 80 | 80 passaram |
+
+- Os 240 casos passaram de novo numa cópia com Verdana no lugar da fonte do sistema, para imitar as letras largas do Linux.
+- Casos novos: o acerto é a maior letra da dobra (220 px em 1440, 96 px em 375) e cabe nela nas seis larguras; cada volta tem o tamanho do tempo; o ponto sai do cliente, chega ao fim da volta e retorna; pausar, continuar e repetir; tema escuro por padrão e a escolha lembrada; copiar com e sem permissão; trilho e ponto com 3:1; alvo de 44 px até 640 px de largura.
+- São 13 estragos na prova da conferência, e cada um saiu com o nome dele.
+- Olhadas em 320, 375, 768, 1440 e 1920 px, nos dois temas, e no meio do movimento nos três navegadores (1440 e 375 px, no escuro). Prints em `docs/evidencias/design/`.
+- Em cinza e com o cinza invertido, ao lado das 17 dobras de 24/12, a página só lembra a versão anterior dela mesma, por causa das voltas.
+- As conferências de texto e arquivo do `check-repo.sh` passaram. A parte que compila e testa o produto não rodou: o produto não mudou.
+- Não testado: CI no Linux com esta página, Safari do iPhone, Chrome do Android e leitor de tela.

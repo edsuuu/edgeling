@@ -295,13 +295,17 @@ Log de acesso em JSON por `log/slog` na saída padrão. Na passagem direta, o ca
 
 ## Página (`site/`)
 
-Único lugar com tela. HTML e CSS sem build, sem recurso externo. Os tokens estão no topo de `site/estilo.css` e a demo dos componentes em `docs/design/design-system.html`.
+Único lugar com tela. HTML, CSS e um JavaScript curto (`site/pagina.js`: tema, andamento do percurso e copiar), sem build e sem recurso externo. Os tokens estão no topo de `site/estilo.css` e a demo dos componentes em `docs/design/design-system.html`.
 
-A primeira dobra desenha o caminho do pedido: cada um dos quatro pedidos medidos por `docs/evidencias/design/medir.sh` (falta, acerto, falta depois do purge e passagem direta) é uma volta que sai do cliente, à esquerda, e retorna. O comprimento está na escala do tempo: a origem fica do outro lado da página e o nó, a poucos pixels do cliente. O movimento desenha a ida e depois o retorno, na ordem dos pedidos e na proporção do tempo medido; com `prefers-reduced-motion` ou sem JavaScript tudo continua legível.
+A primeira dobra é o desenho: cada um dos quatro pedidos medidos por `docs/evidencias/design/medir.sh` (falta, acerto, falta depois do purge e passagem direta) é uma volta que sai da borda esquerda da janela, onde está o cliente, e retorna. O comprimento está na escala do tempo. A linha verde é o nó, a 0,8 ms do cliente, e é nela que o acerto volta. O tempo do acerto é o maior elemento da página (220 px em 1440) e o título tem 20 px, na linha da marca. Até 640 px de largura o trilho fica em pé, à esquerda de cada tempo, com a altura na mesma escala.
+
+Um ponto percorre cada volta, na ordem dos pedidos: 2 s até a origem e 120 ms no acerto. O botão ao lado da nota pausa, continua e repete. Com `prefers-reduced-motion` ou sem JavaScript, tudo aparece inteiro e parado.
+
+A última volta fecha a página: a ida leva os passos da instalação e o retorno traz o `Cache-Status` do acerto.
 
 A assinatura e o símbolo (`site/assets/simbolo.svg`) usam o mesmo traço das voltas. No "e", a barra verde é o acerto e o arco é o caminho pela origem. No percurso, verde é acerto ou nó, e cinza é quem foi à origem.
 
-Preto neutro e verde-limão, com tema claro por `prefers-color-scheme`. Títulos em Big Shoulders (SIL OFL, WOFF2 em `site/assets/`), texto em fonte do sistema, dado em monoespaçada.
+Preto neutro e verde-limão. Abre sempre no escuro; o claro fica no botão do rodapé e a escolha é lembrada. Oxanium 600 e 800 (SIL OFL, WOFF2 em `site/assets/`) nos tempos e títulos, texto em fonte do sistema, dado em monoespaçada.
 
 Prints e vídeo saem sem gravar a tela. A sessão real do terminal é gravada em arquivo (`qa/gravar.py`, pty da biblioteca padrão do Python, saída com tempos), reproduzida quadro a quadro numa página local com xterm.js e fotografada pelo Google Chrome já instalado, em modo headless, pelo Playwright (dependências travadas em `qa/package.json`). O `ffmpeg` do sistema junta os quadros em mp4. Cada print sai em duas versões da mesma gravação: 100 colunas e, para telas de até 640 px, 44 colunas (`-mobile.png`).
 
