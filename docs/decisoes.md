@@ -409,3 +409,5 @@ Correções da revisão da T8:
 - As faixas com outro fundo saíram, junto com os tokens `--superficie`, `--acerto`, `--longe` e `--cheio`. São seis cores.
 - A volta de erro da origem (`502`) existe só no design system: a página não mostra tempo que não foi medido.
 - A capa do vídeo passou a ser a cena da queda do nó. Era igual ao print logo abaixo.
+- O percurso fica em pé até 767 px, e não 640. Deitado em 641 a 700 px, a curva passava por cima do texto. Do 768 em diante, a altura da volta segue o texto e há 56 px de folga à direita, para a letra larga do Linux não encostar no trilho.
+- A nota da medição não diz mais o tamanho mínimo da volta do acerto: são 9 px deitada e 12 px em pé, e a frase só valia para uma delas.

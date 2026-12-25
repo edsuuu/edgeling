@@ -557,14 +557,17 @@ Feita por quem refez a página, e não por outra pessoa. Comando: `cd qa && npx 
 
 | Navegador | Casos | Resultado |
 |---|---|---|
-| Chromium | 80 | 80 passaram |
-| Firefox | 80 | 80 passaram |
-| WebKit | 80 | 80 passaram |
+| Chromium | 112 | 112 passaram |
+| Firefox | 112 | 112 passaram |
+| WebKit | 112 | 112 passaram |
 
-- Os 240 casos passaram de novo numa cópia com Verdana no lugar da fonte do sistema, para imitar as letras largas do Linux.
+- Os 336 casos passaram de novo numa cópia com Verdana no lugar da fonte do sistema, para imitar as letras largas do Linux. Nessa cópia, a folga exigida entre texto e trilho foi de 10 px, e não de 4.
 - Casos novos: o acerto é a maior letra da dobra (220 px em 1440, 96 px em 375) e cabe nela nas seis larguras; cada volta tem o tamanho do tempo; o ponto sai do cliente, chega ao fim da volta e retorna; pausar, continuar e repetir; tema escuro por padrão e a escolha lembrada; copiar com e sem permissão; trilho e ponto com 3:1; alvo de 44 px até 640 px de largura.
-- São 13 estragos na prova da conferência, e cada um saiu com o nome dele.
-- Olhadas em 320, 375, 768, 1440 e 1920 px, nos dois temas, e no meio do movimento nos três navegadores (1440 e 375 px, no escuro). Prints em `docs/evidencias/design/`.
+- São 15 estragos na prova da conferência, e cada um saiu com o nome dele.
+- A revisão achou um defeito que a primeira versão deste teste não via: de 641 a cerca de 700 px, a curva do trilho passava por cima do texto. A conferência nova percorre o contorno de cada volta e acusa linha de texto a menos de 4 px dele. No CSS anterior ela reprovou 641x900, 667x375 e 700x900. Com Verdana, acusou também 768x600.
+- Além das seis larguras, cada página roda em 13 tamanhos intermediários, no escuro: 640, 641, 667x375, 700, 740x360, 767, 768x600, 844x390, 932x430, 999, 1000, 1180 e 1280 px.
+- Primeira dobra olhada depois da correção: 320, 375, 768, 1440 e 1920 px, nos dois temas; 641, 667, 700, 740, 767, 768x600, 844, 932, 1000 e 1024 px, só no escuro. A página inteira foi olhada, em tamanho reduzido, em 320, 375 e 1920 px no claro e em 667, 700, 767 e 1440 px no escuro. As outras larguras foram só testadas. Prints em `docs/evidencias/design/`.
+- Antes da correção, o meio do movimento foi olhado nos três navegadores (1440 e 375 px, no escuro). Depois dela, só no Chromium, em 1440 px.
 - Em cinza e com o cinza invertido, ao lado das 17 dobras de 24/12, a página só lembra a versão anterior dela mesma, por causa das voltas.
 - As conferências de texto e arquivo do `check-repo.sh` passaram. A parte que compila e testa o produto não rodou: o produto não mudou.
 - Não testado: CI no Linux com esta página, Safari do iPhone, Chrome do Android e leitor de tela.

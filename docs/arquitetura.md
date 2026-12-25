@@ -297,7 +297,7 @@ Log de acesso em JSON por `log/slog` na saída padrão. Na passagem direta, o ca
 
 Único lugar com tela. HTML, CSS e um JavaScript curto (`site/pagina.js`: tema, andamento do percurso e copiar), sem build e sem recurso externo. Os tokens estão no topo de `site/estilo.css` e a demo dos componentes em `docs/design/design-system.html`.
 
-A primeira dobra é o desenho: cada um dos quatro pedidos medidos por `docs/evidencias/design/medir.sh` (falta, acerto, falta depois do purge e passagem direta) é uma volta que sai da borda esquerda da janela, onde está o cliente, e retorna. O comprimento está na escala do tempo. A linha verde é o nó, a 0,8 ms do cliente, e é nela que o acerto volta. O tempo do acerto é o maior elemento da página (220 px em 1440) e o título tem 20 px, na linha da marca. Até 640 px de largura o trilho fica em pé, à esquerda de cada tempo, com a altura na mesma escala.
+A primeira dobra é o desenho: cada um dos quatro pedidos medidos por `docs/evidencias/design/medir.sh` (falta, acerto, falta depois do purge e passagem direta) é uma volta que sai da borda esquerda da janela, onde está o cliente, e retorna. O comprimento está na escala do tempo. A linha verde é o nó, a 0,8 ms do cliente, e é nela que o acerto volta. O tempo do acerto é o maior elemento da página (220 px em 1440) e o título tem 20 px, na linha da marca. Até 767 px de largura o trilho fica em pé, à esquerda de cada tempo, com a altura na mesma escala: deitado em menos que isso, a curva passa por cima do texto.
 
 Um ponto percorre cada volta, na ordem dos pedidos: 2 s até a origem e 120 ms no acerto. O botão ao lado da nota pausa, continua e repete. Com `prefers-reduced-motion` ou sem JavaScript, tudo aparece inteiro e parado.
 
