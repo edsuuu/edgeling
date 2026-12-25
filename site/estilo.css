@@ -138,13 +138,14 @@ pre b { font-weight: 700; color: var(--destaque); }
 
 .abertura { display: flex; flex-direction: column; min-height: min(100svh - 64px, 1080px); }
 .percurso { --total: 129.7; --no: max(9px, 100% * .8 / var(--total)); flex: 1; display: flex; flex-direction: column; margin-right: var(--margem); }
-.percurso ol { position: relative; flex: 1; display: grid; grid-template-rows: minmax(92px, 1fr) auto minmax(92px, 1fr) minmax(92px, 1fr); gap: var(--s3); list-style: none; margin: 0; padding: 0; }
+.percurso ol { position: relative; flex: 1; display: grid; grid-template-rows: 1fr auto 1fr 1fr; gap: var(--s3); list-style: none; margin: 0; padding: 0; }
 .percurso ol::before { content: ""; position: absolute; inset-block: -32px 0; left: calc(var(--no) - 2px); width: 2px; background: var(--destaque); }
 
 .escala { display: flex; justify-content: space-between; padding: 0 0 12px calc(var(--no) + var(--s2)); font: 14px/20px var(--dado); color: var(--texto-suave); }
 .escala-no { color: var(--destaque); }
 
-.pedido { --trajeto: 100%; position: relative; display: flex; align-items: center; padding-left: var(--margem); }
+/* A folga em cima, embaixo e à direita é a da curva: com letra larga, a linha cresce e o texto não encosta no trilho. */
+.pedido { position: relative; display: flex; align-items: center; min-height: 92px; padding: 14px 56px 14px var(--margem); }
 .volta {
     --cor: var(--texto-suave);
     position: absolute;
@@ -168,6 +169,7 @@ pre b { font-weight: 700; color: var(--destaque); }
 .medida div > code { font-size: 14px; color: var(--texto-suave); white-space: normal; overflow-wrap: anywhere; }
 .junto { white-space: nowrap; }
 
+.acerto { padding-block: 0; }
 .acerto .volta { --cor: var(--destaque); --trilho: 5px; width: var(--no); }
 .acerto strong { min-width: 0; font-weight: 800; font-size: clamp(120px, 15.3vw, 300px); line-height: 1; color: var(--destaque); }
 .acerto .medida { gap: var(--s5); }
@@ -213,14 +215,15 @@ pre b { font-weight: 700; color: var(--destaque); }
 .nota p { margin: 0; flex: 1 1 420px; max-width: 92ch; font-size: 14px; color: var(--texto-suave); }
 .nota code { font-size: inherit; }
 
-/* Em pé: o trilho desce ao lado de cada tempo, com a altura na escala. */
-@media (max-width: 640px) {
+/* Em pé: o trilho desce ao lado de cada tempo, com a altura na escala. Vai até 767 px porque, deitada em menos que isso,
+   a curva passa por cima do texto. */
+@media (max-width: 767px) {
     .abertura { min-height: 0; }
     .percurso { --alto: 104px; margin: var(--s3) 0 0; }
     .percurso ol { flex: none; grid-template-rows: none; grid-auto-rows: auto; padding-inline: var(--margem); gap: 20px; }
     .percurso ol::before { display: none; }
     .escala { display: none; }
-    .pedido { min-height: var(--alto); padding-left: 32px; align-items: flex-start; }
+    .pedido { min-height: var(--alto); padding: 0 0 0 32px; align-items: flex-start; }
     .volta, .acerto .volta { inset: 0 auto auto 0; width: 16px; height: max(12px, calc(var(--alto) * var(--ms) / var(--total))); border: var(--trilho) solid var(--cor); border-top: 0; border-radius: 0 0 999px 999px; }
     .acerto .volta { --trilho: 3px; }
     .acerto .ponto { width: 7px; height: 7px; }
