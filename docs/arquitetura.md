@@ -309,4 +309,4 @@ Preto neutro e verde-limão. Abre sempre no escuro; o claro fica no botão do ro
 
 Prints e vídeo saem sem gravar a tela. A sessão real do terminal é gravada em arquivo (`qa/gravar.py`, pty da biblioteca padrão do Python, saída com tempos), reproduzida quadro a quadro numa página local com xterm.js e fotografada pelo Google Chrome já instalado, em modo headless, pelo Playwright (dependências travadas em `qa/package.json`). O `ffmpeg` do sistema junta os quadros em mp4. Cada print sai em duas versões da mesma gravação: 100 colunas e, para telas de até 640 px, 44 colunas (`-mobile.png`).
 
-`qa/site.spec.ts` abre a página e o design system no Chromium, no Firefox e no WebKit, em seis larguras de 320 a 1920 px, nos dois temas, com e sem movimento reduzido. O job `site` do CI roda o mesmo comando. Roda sob `vez tela 1`.
+`qa/site.spec.ts` abre a página e o design system no Chromium, no Firefox e no WebKit, em seis larguras de 320 a 1920 px, nos dois temas, com e sem movimento reduzido. Em 13 tamanhos entre elas, confere só o tema escuro parado. O job `site` do CI roda o mesmo comando. Roda sob `vez tela 1`.
