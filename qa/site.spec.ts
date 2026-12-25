@@ -1,9 +1,13 @@
-// A página de site/ e o design system em seis larguras, nos dois temas, com e sem movimento, nos três navegadores.
+// A página de site/ e o design system em seis larguras, nos dois temas, com e sem movimento, e nos tamanhos entre elas, nos três navegadores.
 // PRINTS=<pasta> grava os prints, só no Chromium. SITE_URL=<endereço> confere a página já publicada.
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
 const sizes = [[320, 568], [375, 812], [768, 1024], [1024, 768], [1440, 900], [1920, 1080]];
+// Entre um desenho e outro: celular deitado, janela dividida e os dois lados de cada limite do CSS.
+const betweenSizes = [[640, 900], [641, 900], [667, 375], [700, 900], [740, 360], [767, 1024], [768, 600], [844, 390], [932, 430], [999, 700], [1000, 700], [1180, 820], [1280, 720]];
+// Abaixo disto o percurso fica em pé, como no CSS.
+const uprightLimit = 768;
 const publishedUrl = process.env.SITE_URL;
 const pages = [
     { name: 'pagina', url: publishedUrl ?? 'http://edgeling.test/site/index.html', links: 3 },
@@ -160,6 +164,40 @@ async function inspect(isReduced: boolean) {
         }
     });
 
+    // O trilho é desenhado por borda, e o retângulo dele não diz onde passa a curva: aqui o contorno é percorrido ponto a ponto.
+    for (const loop of document.querySelectorAll('.pedido:not(.erro) .volta, .ultima')) {
+        const { borderLeftWidth, borderTopWidth, borderRightWidth, borderBottomWidth } = getComputedStyle(loop);
+        const isLying = borderLeftWidth === '0px';
+
+        // Em tela estreita a última volta é só um canto, sem curva por cima do texto.
+        if (!isLying && (borderTopWidth !== '0px' || borderRightWidth === '0px')) {
+            continue;
+        }
+
+        const box = loop.getBoundingClientRect();
+        const stroke = parseFloat(borderBottomWidth);
+        const [length, breadth] = isLying ? [box.width - stroke / 2, box.height - stroke] : [box.height - stroke / 2, box.width - stroke];
+        const radius = Math.min(breadth / 2, length);
+        const outline: number[][] = [];
+
+        for (let along = 0; along <= length - radius; along++) {
+            outline.push([along, 0], [along, breadth]);
+        }
+
+        for (let angle = 0; angle <= Math.PI; angle += 1 / Math.max(radius, 1)) {
+            outline.push([length - radius + radius * Math.sin(angle), breadth / 2 - (breadth / 2) * Math.cos(angle)]);
+        }
+
+        const points = outline.map(([along, across]) => (isLying ? [box.left + along, box.top + stroke / 2 + across] : [box.left + stroke / 2 + across, box.top + along]));
+        const gap = stroke / 2 + 4;
+
+        for (const { owner, left, top, right, bottom } of inked) {
+            if (points.some(([x, y]) => x > left - gap && x < right + gap && y > top - gap && y < bottom + gap)) {
+                found.add(`trilho no texto: ${describe(owner)}`);
+            }
+        }
+    }
+
     const controls: Box[] = [];
 
     for (const control of document.querySelectorAll('a[href], button, video')) {
@@ -281,10 +319,25 @@ for (const { name, url, links } of pages) {
     }
 }
 
-for (const [width, height] of sizes) {
+for (const { name, url } of pages) {
+    for (const [width, height] of betweenSizes) {
+        test(`${name}, entre um desenho e outro, em ${width}x${height}`, async ({ page, browserName }) => {
+            await open(page, url, width, height, 'dark', 'reduce');
+            const found = await page.evaluate(inspect, true);
+
+            if (process.env.PRINTS && browserName === 'chromium') {
+                await page.screenshot({ path: join(process.env.PRINTS, `${name}-dark-${width}x${height}.png`), fullPage: true });
+            }
+
+            expect(found).toEqual([]);
+        });
+    }
+}
+
+for (const [width, height] of [...sizes, [700, 900], [767, 1024]]) {
     test(`primeira dobra em ${width} px: o acerto é o maior elemento e cada volta tem o tamanho do tempo`, async ({ page }) => {
         await open(page, pages[0].url, width, height, 'dark', 'reduce');
-        const isUpright = width <= 640;
+        const isUpright = width < uprightLimit;
         const fold = await page.evaluate((side) => ({
             letters: ['h1', 'h2', '.guarda strong', '.acerto strong'].map((name) => parseFloat(getComputedStyle(document.querySelector(name)!).fontSize)),
             sizes: [...document.querySelectorAll('.volta')].map((node) => node.getBoundingClientRect()[side]),
@@ -325,7 +378,7 @@ for (const [width, height] of sizes) {
 
                     return { near, far: (isUpright ? loop.height : loop.width) - near, side, breadth: isUpright ? loop.width : loop.height };
                 });
-            }, width <= 640);
+            }, width < uprightLimit);
 
             expect(Math.abs(start.near)).toBeLessThan(6);
             expect(Math.abs(middle.far)).toBeLessThan(6);
@@ -440,13 +493,15 @@ test.describe('sem JavaScript', () => {
 });
 
 // A prova de que a conferência pega o que promete: cada estrago precisa aparecer com o nome dele.
-const damages = [
+const damages: [problem: string, style: string, width?: number][] = [
     ['rolagem lateral', 'footer { width: 1200px }'],
     ['texto fora da tela', '.chamada p { flex: none; width: 1200px; max-width: none }'],
     ['texto cortado', '.chamada p { height: 20px; overflow: hidden }'],
     ['texto vaza da caixa', '.botao { width: 60px; white-space: nowrap }'],
     ['palavra partida', '.cabeca h2 { width: 60px; overflow-wrap: anywhere }'],
     ['texto sobreposto', '#nao-entrou .cabeca p { margin-top: -30px }'],
+    ['trilho no texto', '.volta { width: 60px !important }'],
+    ['trilho no texto', '.volta { width: 50% !important }', 1024],
     ['coberto', '.abertura { position: relative } .abertura::after { content: ""; position: absolute; inset: 0; z-index: 9 }'],
     ['alvo menor que 44 px', '.botao { min-height: 0; padding: 0; line-height: 14px }'],
     ['controle fora da tela', '.botao { position: relative; left: 340px }'],
@@ -456,9 +511,9 @@ const damages = [
     ['imagem quebrada', ''],
 ];
 
-for (const [problem, style] of damages) {
+for (const [problem, style, width = 375] of damages) {
     test(`a conferência acusa ${problem}: ${style || 'arquivo'}`, async ({ page }) => {
-        await open(page, pages[0].url, 375, 812, 'light', 'reduce');
+        await open(page, pages[0].url, width, 812, 'light', 'reduce');
 
         if (style) {
             await page.addStyleTag({ content: style });
