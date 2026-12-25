@@ -14,7 +14,7 @@ fail() {
 for file in README.md README.en.md LICENSE NOTICE CONTRIBUTING.md CODE_OF_CONDUCT.md SECURITY.md \
     .github/ISSUE_TEMPLATE/bug.yml .github/ISSUE_TEMPLATE/ideia.yml .github/PULL_REQUEST_TEMPLATE.md \
     .github/workflows/ci.yml .github/workflows/release.yml .github/workflows/pages.yml \
-    docs/primeiras-tarefas.md docs/configuracao.md site/index.html site/estilo.css; do
+    docs/primeiras-tarefas.md docs/configuracao.md site/index.html site/estilo.css site/pagina.js; do
     [[ -f $file ]] || fail "falta $file"
 done
 
