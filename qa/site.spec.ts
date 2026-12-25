@@ -69,8 +69,8 @@ async function inspect(isReduced: boolean) {
 
     await document.fonts.ready;
 
-    if (![...document.fonts].some((face) => face.family.includes('Big Shoulders') && face.status === 'loaded')) {
-        found.add('fonte não carregou: Big Shoulders');
+    if (![...document.fonts].some((face) => face.family.includes('Oxanium') && face.status === 'loaded')) {
+        found.add('fonte não carregou: Oxanium');
     }
 
     scrollTo({ top: 0, behavior: 'instant' });
@@ -80,9 +80,9 @@ async function inspect(isReduced: boolean) {
         found.add(`rolagem lateral: ${root.scrollWidth} em ${root.clientWidth} px`);
     }
 
-    // Ficam fora da tela de propósito: o atalho, até ter foco, e o cabeçalho da tabela no celular, que segue para leitor de tela.
+    // Fica fora da tela de propósito: o atalho, até ter foco.
     const isShown = (node: Element) => {
-        const offscreen = node.closest('.pular, thead');
+        const offscreen = node.closest('.pular');
 
         return node.checkVisibility({ visibilityProperty: true }) && !(offscreen && offscreen.getBoundingClientRect().right < 0);
     };
@@ -171,8 +171,10 @@ async function inspect(isReduced: boolean) {
         // Link no meio de uma frase tem a altura da linha: é a exceção "inline" da WCAG 2.5.8.
         const isInSentence = getComputedStyle(control).display === 'inline' && control.parentElement!.textContent!.trim() !== control.textContent!.trim();
 
-        if (!isInSentence && (box.width < 23.99 || box.height < 23.99)) {
-            found.add(`alvo menor que 24 px: ${describe(control)} ${Math.round(box.width)}x${Math.round(box.height)}`);
+        const minimum = innerWidth <= 640 && !isSkipLink(control) ? 44 : 24;
+
+        if (!isInSentence && (box.width < 23.99 || box.height < minimum - 0.01)) {
+            found.add(`alvo menor que ${minimum} px: ${describe(control)} ${Math.round(box.width)}x${Math.round(box.height)}`);
         }
 
         if (box.left < -1 || box.right > innerWidth + 1) {
@@ -236,26 +238,40 @@ async function inspect(isReduced: boolean) {
         }
     }
 
+    // Trilho, ponto e linha do nó carregam informação: 3:1 contra o fundo.
+    const paper = luminance(getComputedStyle(document.body).backgroundColor);
+
+    for (const mark of document.querySelectorAll('.pedido:not(.erro) .volta, .pedido:not(.erro) .ponto, .ultima')) {
+        const style = getComputedStyle(mark);
+        const ink = luminance(mark.matches('.ponto') ? style.backgroundColor : style.borderBottomColor);
+        const ratio = (Math.max(ink, paper) + 0.05) / (Math.min(ink, paper) + 0.05);
+
+        if (ratio < 3) {
+            found.add(`contraste ${ratio.toFixed(2)}, mínimo 3: .${mark.className}`);
+        }
+    }
+
     return [...found];
 }
 
-async function open(page: Page, url: string, width: number, height: number, colorScheme: 'dark' | 'light', reducedMotion: 'no-preference' | 'reduce') {
+async function open(page: Page, url: string, width: number, height: number, theme: 'dark' | 'light', reducedMotion: 'no-preference' | 'reduce') {
     await page.setViewportSize({ width, height });
-    await page.emulateMedia({ colorScheme, reducedMotion });
+    await page.emulateMedia({ reducedMotion });
     await page.goto(url);
+    await page.evaluate((name) => (document.documentElement.dataset.theme = name), theme);
 }
 
 for (const { name, url, links } of pages) {
     for (const [width, height] of sizes) {
-        for (const colorScheme of ['dark', 'light'] as const) {
+        for (const theme of ['dark', 'light'] as const) {
             for (const reducedMotion of ['no-preference', 'reduce'] as const) {
-                test(`${name}, ${width} px, ${colorScheme}, movimento ${reducedMotion}`, async ({ page, browserName }) => {
-                    await open(page, url, width, height, colorScheme, reducedMotion);
+                test(`${name}, ${width} px, ${theme}, movimento ${reducedMotion}`, async ({ page, browserName }) => {
+                    await open(page, url, width, height, theme, reducedMotion);
                     await expect(page.locator('nav a:not(.marca)').filter({ visible: true })).toHaveCount(links);
                     const found = await page.evaluate(inspect, reducedMotion === 'reduce');
 
                     if (process.env.PRINTS && browserName === 'chromium' && reducedMotion === 'reduce') {
-                        await page.screenshot({ path: join(process.env.PRINTS, `${name}-${colorScheme}-${width}.png`), fullPage: true });
+                        await page.screenshot({ path: join(process.env.PRINTS, `${name}-${theme}-${width}.png`), fullPage: true });
                     }
 
                     expect(found).toEqual([]);
@@ -265,26 +281,109 @@ for (const { name, url, links } of pages) {
     }
 }
 
-// Em 320 x 568 cabe o primeiro pedido; nas outras, o acerto também.
 for (const [width, height] of sizes) {
-    test(`primeira dobra em ${width} px: o percurso medido aparece sem rolar`, async ({ page }) => {
+    test(`primeira dobra em ${width} px: o acerto é o maior elemento e cada volta tem o tamanho do tempo`, async ({ page }) => {
         await open(page, pages[0].url, width, height, 'dark', 'reduce');
-        const box = await page.locator('.medida strong').nth(width === 320 ? 0 : 1).boundingBox();
-        expect(box!.y + box!.height).toBeLessThanOrEqual(height);
+        const isUpright = width <= 640;
+        const fold = await page.evaluate((side) => ({
+            letters: ['h1', 'h2', '.guarda strong', '.acerto strong'].map((name) => parseFloat(getComputedStyle(document.querySelector(name)!).fontSize)),
+            sizes: [...document.querySelectorAll('.volta')].map((node) => node.getBoundingClientRect()[side]),
+            bottoms: ['.acerto strong', '.direto .volta', '.chamada .botao'].map((name) => document.querySelector(name)!.getBoundingClientRect().bottom),
+        }), isUpright ? 'height' as const : 'width' as const);
+        const [title, , other, hit] = fold.letters;
+
+        expect(title).toBe(20);
+        expect(hit).toBeGreaterThan(other * 1.8);
+        expect(hit).toBe(Math.max(...fold.letters));
+        width === 1440 && expect(hit).toBeCloseTo(220, 0);
+        width === 375 && expect(hit).toBeCloseTo(96, 0);
+
+        [129.7, 0.8, 128.9, 127.7].forEach((time, index) => {
+            expect(fold.sizes[index]).toBeCloseTo(index === 1 ? Math.max(isUpright ? 12 : 9, fold.sizes[0] * time / 129.7) : fold.sizes[0] * time / 129.7, 0);
+        });
+
+        // No celular deitam-se quatro linhas de texto a mais: ali basta o acerto. No computador, a dobra é das quatro voltas e da ação.
+        fold.bottoms.slice(0, width >= 1024 ? 3 : 1).forEach((bottom) => expect(bottom).toBeLessThanOrEqual(height));
+    });
+
+    test(`o ponto dá a volta em ${width} px`, async ({ page }) => {
+        await open(page, pages[0].url, width, height, 'dark', 'no-preference');
+
+        for (const index of [0, 2, 3]) {
+            // Distância do centro do ponto até o cliente e até o fim da volta, no começo, no meio e no fim do trajeto.
+            const [start, middle, end] = await page.locator('.pedido').nth(index).evaluate((node, isUpright) => {
+                const [animation] = node.querySelector('.ponto')!.getAnimations();
+                const { delay, duration } = animation.effect!.getComputedTiming();
+                animation.pause();
+
+                return [0, 0.5, 1].map((share) => {
+                    animation.currentTime = delay! + Number(duration) * share;
+                    const dot = node.querySelector('.ponto')!.getBoundingClientRect();
+                    const loop = node.querySelector('.volta')!.getBoundingClientRect();
+                    const near = isUpright ? (dot.top + dot.bottom) / 2 - loop.top : (dot.left + dot.right) / 2 - loop.left;
+                    const side = isUpright ? (dot.left + dot.right) / 2 - loop.left : (dot.top + dot.bottom) / 2 - loop.top;
+
+                    return { near, far: (isUpright ? loop.height : loop.width) - near, side, breadth: isUpright ? loop.width : loop.height };
+                });
+            }, width <= 640);
+
+            expect(Math.abs(start.near)).toBeLessThan(6);
+            expect(Math.abs(middle.far)).toBeLessThan(6);
+            expect(Math.abs(end.near)).toBeLessThan(6);
+            expect(Math.abs(start.side - end.side)).toBeGreaterThan(start.breadth - 8);
+        }
     });
 }
 
-test('repetir redesenha as voltas e some com movimento reduzido', async ({ page }) => {
-    await open(page, pages[0].url, 375, 812, 'dark', 'reduce');
-    await expect(page.locator('#repetir')).toBeHidden();
+test('um botão pausa, continua e repete o percurso, e some com movimento reduzido', async ({ page }) => {
+    await open(page, pages[0].url, 1440, 900, 'dark', 'reduce');
+    const button = page.locator('#andamento');
+    await expect(button).toBeHidden();
 
-    await open(page, pages[0].url, 375, 812, 'dark', 'no-preference');
-    const running = () => page.evaluate(() => document.getAnimations().filter(({ playState }) => playState === 'running').length);
-    await page.evaluate(() => document.getAnimations().forEach((animation) => animation.finish()));
-    expect(await running()).toBe(0);
-    await page.getByRole('button', { name: 'Repetir' }).click();
-    expect(await running()).toBeGreaterThan(0);
+    await open(page, pages[0].url, 1440, 900, 'dark', 'no-preference');
+    const count = (state: string) => page.evaluate((name) => document.getElementById('percurso')!.getAnimations({ subtree: true }).filter(({ playState }) => playState === name).length, state);
+    await expect(button).toHaveText('Pausar');
+    await button.click();
+    await expect(button).toHaveText('Continuar');
+    expect(await count('running')).toBe(0);
+    await button.click();
+    await expect(button).toHaveText('Pausar');
+    expect(await count('running')).toBeGreaterThan(0);
+    await page.evaluate(() => document.getElementById('percurso')!.getAnimations({ subtree: true }).forEach((animation) => animation.finish()));
+    await expect(button).toHaveText('Repetir');
+    await button.click();
+    await expect(button).toHaveText('Pausar');
+    expect(await count('running')).toBeGreaterThan(0);
 });
+
+test('abre no escuro mesmo com o sistema no claro, troca e lembra a escolha', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.goto(pages[0].url);
+    const paper = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    expect(await paper()).toBe('rgb(10, 10, 10)');
+    await page.getByRole('button', { name: 'Tema claro' }).click();
+    expect(await paper()).toBe('rgb(250, 250, 248)');
+    await page.reload();
+    expect(await paper()).toBe('rgb(250, 250, 248)');
+    await page.getByRole('button', { name: 'Tema escuro' }).click();
+    expect(await paper()).toBe('rgb(10, 10, 10)');
+});
+
+for (const [isAllowed, label] of [[true, 'Copiado'], [false, 'Selecionado']] as const) {
+    test(`copiar o comando responde ${label}`, async ({ page }) => {
+        await page.addInitScript((allowed) => {
+            const clipboard = { writeText: async (text: string) => { if (!allowed) { throw new Error('negado'); } document.documentElement.dataset.copied = text; } };
+            Object.defineProperty(navigator, 'clipboard', { value: clipboard, configurable: true });
+        }, isAllowed);
+        await page.goto(pages[0].url);
+        const button = page.locator('.passos .copiavel .botao').first();
+        await button.click();
+        await expect(button).toHaveText(label);
+        const text = await page.evaluate((allowed) => (allowed ? document.documentElement.dataset.copied! : getSelection()!.toString()), isAllowed);
+        expect(text.trim()).toBe('git clone https://github.com/edsuuu/edgeling && cd edgeling && go build -trimpath -o edgeling ./cmd/edgeling');
+        await expect(button).toHaveText('Copiar');
+    });
+}
 
 test('o vídeo só toca se a pessoa mandar, e os arquivos dele existem', async ({ page }) => {
     await open(page, pages[0].url, 375, 812, 'dark', 'reduce');
@@ -332,31 +431,33 @@ test('Tab chega a todo controle, com o foco à vista', async ({ page, browserNam
 test.describe('sem JavaScript', () => {
     test.use({ javaScriptEnabled: false, viewport: { width: 375, height: 812 } });
 
-    test('os quatro pedidos aparecem e o botão que depende dele não', async ({ page }) => {
+    test('os quatro pedidos aparecem parados, e os botões que dependem dele não', async ({ page }) => {
         await page.goto(pages[0].url);
         await expect(page.locator('.medida strong').filter({ visible: true })).toHaveText(['129,7 ms', '0,8 ms', '128,9 ms', '127,7 ms']);
-        await expect(page.locator('#repetir')).toBeHidden();
+        await expect(page.locator('button').filter({ visible: true })).toHaveCount(0);
+        await expect(page.locator('.ponto').first()).toHaveCSS('animation-name', 'none');
     });
 });
 
 // A prova de que a conferência pega o que promete: cada estrago precisa aparecer com o nome dele.
 const damages = [
-    ['rolagem lateral', 'footer .largura { width: 1200px }'],
-    ['texto fora da tela', '.chamada p { width: 1200px; max-width: none }'],
+    ['rolagem lateral', 'footer { width: 1200px }'],
+    ['texto fora da tela', '.chamada p { flex: none; width: 1200px; max-width: none }'],
     ['texto cortado', '.chamada p { height: 20px; overflow: hidden }'],
     ['texto vaza da caixa', '.botao { width: 60px; white-space: nowrap }'],
-    ['palavra partida', 'h1 { width: 60px; overflow-wrap: anywhere }'],
-    ['texto sobreposto', '#nao-entrou p { margin-top: -40px }'],
+    ['palavra partida', '.cabeca h2 { width: 60px; overflow-wrap: anywhere }'],
+    ['texto sobreposto', '#nao-entrou .cabeca p { margin-top: -30px }'],
     ['coberto', '.abertura { position: relative } .abertura::after { content: ""; position: absolute; inset: 0; z-index: 9 }'],
-    ['alvo menor que 24 px', '.botao { padding: 0; line-height: 14px }'],
+    ['alvo menor que 44 px', '.botao { min-height: 0; padding: 0; line-height: 14px }'],
     ['controle fora da tela', '.botao { position: relative; left: 340px }'],
     ['contraste', '.chamada p { color: #8a8a8a }'],
-    ['movimento', 'h1 { animation: ida 9s !important }'],
+    ['contraste', '.volta { --cor: #bbb }'],
+    ['movimento', 'h1 { animation: chega 9s !important }'],
     ['imagem quebrada', ''],
 ];
 
 for (const [problem, style] of damages) {
-    test(`a conferência acusa ${problem}`, async ({ page }) => {
+    test(`a conferência acusa ${problem}: ${style || 'arquivo'}`, async ({ page }) => {
         await open(page, pages[0].url, 375, 812, 'light', 'reduce');
 
         if (style) {
