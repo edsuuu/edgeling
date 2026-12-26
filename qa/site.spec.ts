@@ -461,7 +461,9 @@ test('Tab chega a todo controle, com o foco à vista', async ({ page, browserNam
     const seen = new Set<number>();
 
     for (let press = 0; press < 80 && seen.size < total; press++) {
-        const focus = await page.evaluate(() => {
+        const focus = await page.evaluate(async () => {
+            // O WebKit marca o foco e só depois rola até ele: a medida espera o quadro que a pessoa vê.
+            await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
             const node = document.activeElement!;
             const { top, bottom } = node.getBoundingClientRect();
             const index = [...document.querySelectorAll('a[href], button, video')].indexOf(node);

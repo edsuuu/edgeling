@@ -411,3 +411,8 @@ Correções da revisão da T8:
 - A capa do vídeo passou a ser a cena da queda do nó. Era igual ao print logo abaixo.
 - O percurso fica em pé até 767 px, e não 640. Deitado em 641 a 700 px, a curva passava por cima do texto. Do 768 em diante, a altura da volta segue o texto e há 56 px de folga à direita, para a letra larga do Linux não encostar no trilho.
 - A nota da medição não diz mais o tamanho mínimo da volta do acerto: são 9 px deitada e 12 px em pé, e a frase só valia para uma delas.
+
+## Foco pelo teclado no WebKit (26/12/2026)
+
+- O CI reprovou o foco em "Instalar" por corrida no teste, não por defeito da página. O WebKit marca o foco e só depois rola até ele; o teste media nesse intervalo. Repetido 500 vezes no Actions, falhou em 42, em vários controles, e em todas o controle apareceu em até 70 ms.
+- O teste agora espera dois quadros antes de medir. Ficou sem espera com tentativas, que aceitaria uma rolagem lenta: com `scroll-behavior: smooth`, ele reprova no Chromium e no WebKit.
